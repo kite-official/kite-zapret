@@ -1,0 +1,63 @@
+# =============================================================================
+# Kite Zapret v1.0.0 — gitignore
+# =============================================================================
+
+# ---- built artifacts / local exe ----
+ZapretByKite.exe
+ZapretGUI.exe
+*.exe
+!bin/winws.exe
+!bin/WinDivert*.*
+*.dll
+!bin/*.dll
+*.sys
+!bin/*.sys
+
+# ---- PyInstaller / build outputs (inside launcher-src) ----
+launcher-src/build/
+launcher-src/dist/
+launcher-src/_pyinstaller_temp/
+launcher-src/*.spec
+build/
+dist/
+_pyinstaller_temp/
+*.egg-info/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# ---- secrets / local config (NEVER commit) ----
+gui-config.json
+.env
+.env.*
+*.token
+*token*
+!.gitkeep
+secrets.*
+credentials.*
+
+# ---- Windows Explorer / per-user ----
+desktop.ini
+Desktop.ini
+Thumbs.db
+ehthumbs.db
+*.lnk
+
+# ---- zapret runtime state / backups ----
+*.backup
+utils/game_filter.enabled
+utils/test\ results/
+utils/test-results/
+lists/*-user.txt.bak
+gui-config.json.bak
+
+# ---- OS ----
+.DS_Store

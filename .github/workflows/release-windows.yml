@@ -1,0 +1,119 @@
+name: release-windows
+
+# Kite Zapret v1.0.0 — transparent public Windows release.
+# Triggers on pushing tag v1.0.0 (or v*.*.*) or manual workflow_dispatch.
+# Builds ZapretByKite.exe via PyInstaller, generates SHA256SUMS.txt,
+# publishes a GitHub Release with all artifacts.
+#
+# No secrets are required: the workflow uses the built-in GITHUB_TOKEN
+# injected by GitHub Actions (permissions: contents: write).
+
+on:
+  push:
+    tags:
+      - "v1.0.0"
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  build-windows:
+    name: Build ZapretByKite.exe (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r launcher-src\requirements.txt
+
+      - name: Regenerate icons
+        run: |
+          python launcher-src\gen_icons.py
+
+      - name: Build ZapretByKite.exe (PyInstaller onefile, noconsole, uac-admin)
+        run: |
+          python -m PyInstaller `
+            --onefile --noconsole --uac-admin `
+            --name ZapretByKite `
+            --icon launcher-src\app.ico `
+            --add-data "launcher-src\app.ico;." `
+            --add-data "launcher-src\app.png;." `
+            --collect-all customtkinter `
+            --collect-all pystray `
+            --collect-all darkdetect `
+            --collect-all websockets `
+            --collect-all resvg_py `
+            --hidden-import pystray._win32 `
+            --hidden-import PIL `
+            --hidden-import PIL._tkinter_finder `
+            --hidden-import ui.icons `
+            --workpath launcher-src\build `
+            --distpath launcher-src\dist `
+            --specpath launcher-src\_pyinstaller_temp `
+            --noconfirm `
+            launcher-src\app.py
+
+      - name: Locate built exe
+        id: artifact
+        shell: pwsh
+        run: |
+          $exe = "launcher-src\dist\ZapretByKite.exe"
+          if (-not (Test-Path $exe)) { throw "ZapretByKite.exe not found" }
+          Copy-Item $exe "ZapretByKite.exe" -Force
+          "exe=$((Resolve-Path 'ZapretByKite.exe').Path)" >> $env:GITHUB_OUTPUT
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $files = @("ZapretByKite.exe")
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $f).Hash.ToLower()
+            "$hash  $f"
+          }
+          Set-Content -Path "SHA256SUMS.txt" -Value $lines -Encoding utf8
+          Get-Content SHA256SUMS.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZapretByKite-v1.0.0-windows
+          path: |
+            ZapretByKite.exe
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name || 'v1.0.0' }}
+          name: "Kite Zapret v1.0.0"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            ZapretByKite.exe
+            SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
