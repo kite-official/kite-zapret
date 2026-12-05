@@ -1931,3 +1931,530 @@ def _inject_quic_reset(argv, bin_dir, lists_dir) -> list:
         "--dpi-desync-fake-quic", bin_dir.rstrip("\\/") + "/quic_initial_www_google_com.bin",
     ]
     return list(argv) + group
+
+# ===========================================================================
+# Kite Zapret v1.1.0
+# ---------------------------------------------------------------------------
+#  - full Windows autostart via Task Scheduler (no runtime UAC prompts)
+#  - %APPDATA%\\KiteZapret user-data store + auto-backup + safe migration
+#  - export/import profile + lists (.zip)
+#  - self-update from kite-official/kite-zapret, preserving user data
+#  - watchdog auto-restart of winws.exe
+#  - routing modes + DNS cache flush
+# ===========================================================================
+
+AUTOSTART_TASK_NAME = "KiteZapretAutostart"
+APPDATA_DIR_NAME = "KiteZapret"
+SELF_UPDATE_REPO = "kite-official/kite-zapret"
+SELF_UPDATE_API = f"https://api.github.com/repos/{SELF_UPDATE_REPO}/releases/latest"
+
+# user data file patterns preserved across updates / migration
+USER_DATA_GLOBS = ["*-user.txt"]
+USER_DATA_FILES = ["gui-config.json"]
+
+
+def appdata_dir() -> Path:
+    """%APPDATA%\\KiteZapret (created)."""
+    base = os.environ.get("APPDATA") or os.environ.get("LOCALAPPDATA") or str(Path.home())
+    d = Path(base) / APPDATA_DIR_NAME
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def appdata_lists_dir() -> Path:
+    d = appdata_dir() / "lists"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def appdata_backup_dir() -> Path:
+    d = appdata_dir() / "backup"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def current_exe_path() -> str:
+    """Path to running exe (frozen) or app.py."""
+    if getattr(sys, "frozen", False):
+        return str(Path(sys.executable).resolve())
+    return str(Path(sys.argv[0] or __file__).resolve())
+
+
+# ---------------------------------------------------------------------------
+# Task Scheduler autostart (no runtime UAC prompts)
+# ---------------------------------------------------------------------------
+
+def _schtasks(argv, timeout=20.0):
+    return run_hidden(["schtasks.exe", *argv], timeout=timeout)
+
+
+def set_autostart_task(enabled: bool, exe_path: Optional[str] = None,
+                       task_name: str = AUTOSTART_TASK_NAME,
+                       log: Optional[Callable[[str], None]] = None) -> bool:
+    """Register/remove a Windows Task Scheduler onlogon task.
+
+    /sc onlogon /rl highest /f ; /tr '"<exe>" --minimized'. Runs elevated,
+    no runtime UAC. All child processes hidden.
+    """
+    if not IS_WINDOWS:
+        return False
+    exe = exe_path or current_exe_path()
+    try:
+        if enabled:
+            tr = f'"{exe}" --minimized'
+            res = _schtasks(["/create", "/tn", task_name, "/tr", tr, "/sc", "onlogon",
+                             "/rl", "highest", "/f"], timeout=25)
+            ok = res.returncode == 0
+            if log:
+                log(f"schtasks create {task_name} -> rc={res.returncode}")
+            return ok
+        else:
+            res = _schtasks(["/delete", "/tn", task_name, "/f"], timeout=20)
+            if log:
+                log(f"schtasks delete {task_name} -> rc={res.returncode}")
+            return True  # deletion of a missing task is fine
+    except Exception as e:
+        if log:
+            log(f"schtasks error: {e}")
+        return False
+
+
+def autostart_task_exists(task_name: str = AUTOSTART_TASK_NAME) -> bool:
+    if not IS_WINDOWS:
+        return False
+    try:
+        res = _schtasks(["/query", "/tn", task_name], timeout=15)
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# %APPDATA%\\KiteZapret user-data migration + backup
+# ---------------------------------------------------------------------------
+
+def _is_user_data(rel: str) -> bool:
+    name = rel.replace("\\", "/").lower().rsplit("/", 1)[-1]
+    if name in [f.lower() for f in USER_DATA_FILES]:
+        return True
+    for pat in USER_DATA_GLOBS:
+        if re.fullmatch(pat.replace("*", ".*"), name):
+            return True
+    return False
+
+
+def _copy_tree_preserving(src: Path, dst: Path) -> int:
+    count = 0
+    if not src.exists():
+        return 0
+    dst.mkdir(parents=True, exist_ok=True)
+    for item in src.rglob("*"):
+        if item.is_dir():
+            continue
+        rel = item.relative_to(src)
+        out = dst / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copy2(item, out); count += 1
+        except Exception:
+            pass
+    return count
+
+
+def sync_user_data_to_appdata(root: Path, log: Optional[Callable[[str], None]] = None) -> None:
+    """Mirror user data (gui-config.json + lists/*-user.txt + user profiles) to
+    %APPDATA%\\KiteZapret and keep a backup copy. Local app files remain for
+    winws.exe; appdata is the durable, version-independent store."""
+    root = Path(root)
+    ad = appdata_dir()
+    ad_lists = appdata_lists_dir()
+
+    # config
+    cfg_src = root / "gui-config.json"
+    cfg_dst = ad / "gui-config.json"
+    if cfg_src.is_file():
+        try:
+            shutil.copy2(cfg_src, cfg_dst)
+            shutil.copy2(cfg_src, appdata_backup_dir() / "gui-config.json.bak")
+        except Exception:
+            pass
+
+    # user lists
+    lists_src = root / "lists"
+    if lists_src.is_dir():
+        for pat in USER_DATA_GLOBS:
+            for f in lists_src.glob(pat):
+                try:
+                    shutil.copy2(f, ad_lists / f.name)
+                    shutil.copy2(f, appdata_backup_dir() / f.name)
+                except Exception:
+                    pass
+        # always-merged user lists also mirrored
+        for name in ("list-general-user.txt", "list-exclude-user.txt",
+                     "ipset-exclude-user.txt", "ipset-all.txt"):
+            f = lists_src / name
+            if f.is_file():
+                try:
+                    shutil.copy2(f, ad_lists / name)
+                except Exception:
+                    pass
+
+    # user profiles (user-created strategies in root or appdata)
+    _copy_tree_preserving(ad / "profiles", ad / "profiles")  # keep
+    if log:
+        log(f"user data synced -> {ad}")
+
+
+def restore_user_data_from_appdata(root: Path, log: Optional[Callable[[str], None]] = None) -> bool:
+    """On startup with a NEW exe / empty local config, pick up user data from
+    %APPDATA%\\KiteZapret. Returns True if anything was restored."""
+    root = Path(root)
+    ad = appdata_dir()
+    restored = False
+
+    # config: restore if local missing OR local is empty default
+    local_cfg = root / "gui-config.json"
+    appdata_cfg = ad / "gui-config.json"
+    if appdata_cfg.is_file():
+        local_empty = (not local_cfg.is_file()) or local_cfg.stat().st_size == 0
+        if local_empty:
+            try:
+                shutil.copy2(appdata_cfg, local_cfg); restored = True
+            except Exception:
+                pass
+        # also restore into appdata-local working copy
+
+    # user lists
+    ad_lists = appdata_lists_dir()
+    local_lists = root / "lists"
+    local_lists.mkdir(parents=True, exist_ok=True)
+    if ad_lists.is_dir():
+        for pat in USER_DATA_GLOBS:
+            for f in ad_lists.glob(pat):
+                dest = local_lists / f.name
+                if (not dest.is_file()) or dest.stat().st_size == 0:
+                    try:
+                        shutil.copy2(f, dest); restored = True
+                    except Exception:
+                        pass
+        for name in ("list-general-user.txt", "list-exclude-user.txt",
+                     "ipset-exclude-user.txt", "ipset-all.txt"):
+            f = ad_lists / name
+            dest = local_lists / name
+            if f.is_file() and (not dest.is_file() or dest.stat().st_size == 0):
+                try:
+                    shutil.copy2(f, dest); restored = True
+                except Exception:
+                    pass
+
+    if log and restored:
+        log(f"restored user data from {ad}")
+    return restored
+
+
+def backup_user_data(root: Path, log: Optional[Callable[[str], None]] = None) -> int:
+    """Auto-backup user data into %APPDATA%\\KiteZapret\backup\snapshot-<ts>."""
+    root = Path(root)
+    ts = time.strftime("%Y%m%d-%H%M%S")
+    snap = appdata_backup_dir() / f"snapshot-{ts}"
+    snap.mkdir(parents=True, exist_ok=True)
+    n = 0
+    if (root / "gui-config.json").is_file():
+        try:
+            shutil.copy2(root / "gui-config.json", snap / "gui-config.json"); n += 1
+        except Exception:
+            pass
+    lists = root / "lists"
+    if lists.is_dir():
+        for pat in USER_DATA_GLOBS:
+            for f in lists.glob(pat):
+                try:
+                    shutil.copy2(f, snap / f.name); n += 1
+                except Exception:
+                    pass
+    return n
+
+
+# ---------------------------------------------------------------------------
+# Export / Import profile + lists (.zip)
+# ---------------------------------------------------------------------------
+
+def export_profile_zip(root: Path, out_zip: Path) -> bool:
+    """Export gui-config.json + lists/*-user.txt + user profiles into a .zip."""
+    import zipfile
+    root = Path(root); out_zip = Path(out_zip)
+    try:
+        out_zip.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+            cfg = root / "gui-config.json"
+            if cfg.is_file():
+                zf.write(cfg, "gui-config.json")
+            lists = root / "lists"
+            if lists.is_dir():
+                for pat in USER_DATA_GLOBS:
+                    for f in lists.glob(pat):
+                        zf.write(f, "lists/" + f.name)
+                for name in ("list-general.txt", "list-exclude.txt", "list-google.txt",
+                             "ipset-all.txt", "ipset-exclude.txt", "ipset-exclude-user.txt"):
+                    f = lists / name
+                    if f.is_file():
+                        zf.write(f, "lists/" + name)
+            profiles = appdata_dir() / "profiles"
+            if profiles.is_dir():
+                for f in profiles.glob("*.bat"):
+                    zf.write(f, "profiles/" + f.name)
+        return True
+    except Exception:
+        return False
+
+
+def import_profile_zip(root: Path, zip_path: Path, log: Optional[Callable[[str], None]] = None) -> bool:
+    """Import a profile+lists .zip, preserving/adding user data. Restart app to apply."""
+    import zipfile
+    root = Path(root); zip_path = Path(zip_path)
+    try:
+        # backup current first
+        backup_user_data(root, log)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            # reject path traversal
+            for name in zf.namelist():
+                norm = name.replace("\\", "/").lstrip("/")
+                if norm.startswith("..") or "/../" in norm:
+                    continue
+                if norm == "gui-config.json":
+                    target = root / "gui-config.json"
+                elif norm.startswith("lists/"):
+                    target = root / norm
+                elif norm.startswith("profiles/"):
+                    target = appdata_dir() / norm
+                else:
+                    target = root / norm
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(name) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+        sync_user_data_to_appdata(root, log)
+        return True
+    except Exception as e:
+        if log:
+            log(f"import failed: {e}")
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Self-update from kite-official/kite-zapret (preserve user data + restart)
+# ---------------------------------------------------------------------------
+
+def check_self_update(current_version: Optional[str] = None, timeout=15.0) -> dict:
+    """Check kite-official/kite-zapret latest release."""
+    cur = current_version or "1.1.0"
+    result = {"ok": False, "current_version": cur, "latest_version": None, "tag": None,
+              "update_available": False, "download_url": None, "asset_name": None,
+              "zipball_url": None, "release_url": None, "notes": "", "message": ""}
+    try:
+        data = json.loads(_http_get(SELF_UPDATE_API, timeout=timeout).decode("utf-8", errors="replace"))
+    except Exception as e:
+        result["message"] = f"Не удалось проверить обновления: {e}"
+        return result
+    tag = data.get("tag_name") or data.get("name") or ""
+    latest = tag.lstrip("vV").strip()
+    result["ok"] = True; result["tag"] = tag; result["latest_version"] = latest
+    result["release_url"] = data.get("html_url"); result["notes"] = (data.get("body") or "")[:4000]
+    result["zipball_url"] = data.get("zipball_url")
+    assets = data.get("assets") or []
+    zips = [a for a in assets if str(a.get("name", "")).lower().endswith(".zip")]
+    # prefer portable app package
+    app_zip = [a for a in zips if "win64" in str(a.get("name", "")).lower() or "kitezapret" in str(a.get("name", "")).lower()]
+    chosen = (app_zip or zips)
+    if chosen:
+        result["download_url"] = chosen[0].get("browser_download_url"); result["asset_name"] = chosen[0].get("name")
+    elif result["zipball_url"]:
+        result["download_url"] = result["zipball_url"]
+    result["update_available"] = compare_versions(cur, latest) < 0
+    result["message"] = (f"Доступно обновление: {latest} (текущая {cur})" if result["update_available"]
+                         else f"Установлена актуальная версия: {cur}")
+    return result
+
+
+def _snapshot_user_data(root: Path) -> Path:
+    """Snapshot user data to a temp dir for restoration after update."""
+    snap = Path(os.environ.get("TEMP") or ".") / "kitezapret_userdata_snap"
+    if snap.exists():
+        shutil.rmtree(snap, ignore_errors=True)
+    snap.mkdir(parents=True, exist_ok=True)
+    root = Path(root)
+    if (root / "gui-config.json").is_file():
+        shutil.copy2(root / "gui-config.json", snap / "gui-config.json")
+    lists = root / "lists"
+    if lists.is_dir():
+        (snap / "lists").mkdir(exist_ok=True)
+        for pat in USER_DATA_GLOBS + ["ipset-all.txt"]:
+            for f in lists.glob(pat):
+                try:
+                    shutil.copy2(f, snap / "lists" / f.name)
+                except Exception:
+                    pass
+    # always snapshot from appdata too
+    sync_user_data_to_appdata(root)
+    return snap
+
+
+def _restore_user_data(root: Path, snap: Path) -> None:
+    root = Path(root); snap = Path(snap)
+    if (snap / "gui-config.json").is_file():
+        try:
+            shutil.copy2(snap / "gui-config.json", root / "gui-config.json")
+        except Exception:
+            pass
+    slists = snap / "lists"; lists = root / "lists"; lists.mkdir(parents=True, exist_ok=True)
+    if slists.is_dir():
+        for f in slists.iterdir():
+            if f.is_file():
+                try:
+                    shutil.copy2(f, lists / f.name)
+                except Exception:
+                    pass
+    restore_user_data_from_appdata(root)
+
+
+def apply_self_update(root: Path, download_url: str, *, log=None,
+                      current_version=None, latest_version=None) -> dict:
+    """Download new release, preserve gui-config.json + lists/*-user.txt + profiles,
+    stage into <root>, and signal restart. Caller restarts on ok."""
+    log = log or (lambda m: None)
+    root = Path(root)
+    result = {"ok": False, "message": "", "restart": False}
+    if not download_url:
+        result["message"] = "Нет ссылки на скачивание."; return result
+
+    snap = _snapshot_user_data(root)
+    tmp = Path(os.environ.get("TEMP") or ".") / "kitezapret_selfupdate"
+    try:
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True, exist_ok=True)
+        zip_path = tmp / "update.zip"
+        log(f"Скачивание {download_url}")
+        zip_path.write_bytes(_http_get(download_url, timeout=60))
+
+        import zipfile
+        extract = tmp / "extract"; extract.mkdir(exist_ok=True)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(extract)
+        src_root = extract
+        ents = [p for p in extract.iterdir()]
+        if len(ents) == 1 and ents[0].is_dir():
+            src_root = ents[0]
+
+        # find exe in package
+        exe_src = None
+        for p in src_root.rglob("*.exe"):
+            if p.name.lower() in ("zapretbykite.exe", "kitezapret.exe"):
+                exe_src = p; break
+        if exe_src is None:
+            exes = [p for p in src_root.rglob("ZapretByKite.exe")]
+            exe_src = exes[0] if exes else None
+
+        # copy app payload but NEVER clobber user data
+        protected = {"gui-config.json"}
+        for item in src_root.rglob("*"):
+            if item.is_dir():
+                continue
+            rel = item.relative_to(src_root).as_posix()
+            base = rel.rsplit("/", 1)[-1].lower()
+            if base in protected or base.endswith("-user.txt") or base.endswith(".backup"):
+                continue
+            if base in ("winws.exe", "windivert.dll", "windivert64.sys"):
+                pass
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copy2(item, dest)
+            except Exception as e:
+                log(f"skip {rel}: {e}")
+
+        # restore user data
+        _restore_user_data(root, snap)
+        result["ok"] = True; result["restart"] = True
+        result["message"] = "Обновление установлено. Перезапуск…"
+        log(result["message"])
+    except Exception as e:
+        result["message"] = f"Ошибка обновления: {e}"; log(result["message"])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return result
+
+
+def restart_program(extra_args: Optional[list] = None) -> None:
+    """Relaunch current exe (hidden) and exit current process."""
+    exe = current_exe_path()
+    args = [exe, *(extra_args or [])]
+    try:
+        popen_hidden(args, pipe_output=False)
+    except Exception:
+        try:
+            subprocess.Popen(args)
+        except Exception:
+            pass
+
+
+# ---------------------------------------------------------------------------
+# Watchdog
+# ---------------------------------------------------------------------------
+
+class WinwsWatchdog:
+    """Restart winws.exe ~2s after unexpected exit; log."""
+    def __init__(self, core, restart_cb: Callable[[], None], log: Optional[Callable[[str], None]] = None,
+                 delay: float = 2.0):
+        self.core = core
+        self.restart_cb = restart_cb
+        self.log = log or (lambda m: None)
+        self.delay = delay
+        self.enabled = False
+        self._was_running = False
+        self._restart_pending = False
+
+    def start(self): self.enabled = True
+    def stop(self): self.enabled = False; self._restart_pending = False
+
+    def tick(self) -> None:
+        if not self.enabled:
+            return
+        proc = getattr(self.core, "_proc", None)
+        standalone = proc is not None
+        running = winws_running() or (proc is not None and proc.poll() is None)
+
+        if not standalone:
+            self._was_running = running
+            return
+
+        if self._was_running and not running and not self._restart_pending:
+            self._restart_pending = True
+            self.log("winws.exe завершился непредвиденно — перезапуск через 2 с…")
+
+            def _restart():
+                time.sleep(self.delay)
+                if self.enabled and not winws_running():
+                    try:
+                        self.restart_cb()
+                        self.log("winws.exe перезапущен (watchdog)")
+                    except Exception as e:
+                        self.log(f"watchdog перезапуск не удался: {e}")
+                self._restart_pending = False
+
+            threading.Thread(target=_restart, daemon=True).start()
+
+        self._was_running = running
+
+
+# ---------------------------------------------------------------------------
+# Routing modes + DNS flush
+# ---------------------------------------------------------------------------
+
+ROUTING_MODES = {
+    "selected_only": "Только выбранные домены",
+    "all_except_exclusions": "Весь трафик, кроме исключений",
+}
+
+
+def flush_dns_cache(log: Optional[Callable[[str], None]] = None) -> bool:
+    return flush_dns(log)

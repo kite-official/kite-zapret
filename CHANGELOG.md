@@ -3,6 +3,17 @@
 All notable changes to **Kite Zapret** are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/).
 
+## [v1.1.0] — 2026-12-06
+
+### Added
+- Full Windows autostart via Task Scheduler (`schtasks /create /tn KiteZapretAutostart /sc onlogon /rl highest /f`); no runtime UAC; `schtasks /delete`. `--minimized` starts hidden in tray.
+- «Запускать Kite Zapret вместе с Windows (свёрнутым в трей)» + «Автоматически активировать выбранный профиль при запуске программы».
+- Durable user-data store %APPDATA%\KiteZapret + auto-backup; safe migration when a new exe runs from any folder with empty defaults; synced lists/*-user.txt + gui-config.json.
+- «Экспорт профиля и списков (.zip)» / «Импорт профиля и списков (.zip)».
+- Self-update «Скачать и обновить автоматически» from kite-official/kite-zapret, preserving gui-config.json + lists/*-user.txt + profiles, restart on new version.
+- Watchdog: restart winws.exe ~2s after unexpected exit + log.
+- Routing modes «Только выбранные домены» / «Весь трафик, кроме исключений»; DNS cache flush ipconfig /flushdns on profile change.
+
 ## [v1.0.0] — 2026-12-06
 
 First public release.

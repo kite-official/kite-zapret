@@ -1,11 +1,11 @@
 """
-app.py — Kite Zapret v1.0.0: modern, lightweight Windows desktop launcher.
+app.py — Kite Zapret v1.1.0: modern, lightweight Windows desktop launcher.
 
 Rebranded from ZapretGUI v1 (now Kite Zapret). customtkinter, Apple-minimalism / Fluent UI.
 Final artifact: ZapretByKite.exe.
 
-Features v1.0.0:
-  - rebranding (Kite Zapret / Zapret By Kite · v1.0.0)
+Features v1.1.0:
+  - rebranding (Kite Zapret / Zapret By Kite · v1.1.0)
   - contrast-aware text on accent buttons (#0B0F17 on light/bright accents)
   - built-in local SOCKS5 proxy for Telegram (127.0.0.1:1080, asyncio, no deps)
   - core update from GitHub (Flowseal/zapret-discord-youtube)
@@ -41,8 +41,8 @@ from tray import TrayIcon  # noqa: E402
 
 APP_NAME = "Kite Zapret"
 APP_TITLE = "Kite Zapret"
-APP_SUBTITLE = "Zapret By Kite · v1.0.0"
-APP_VERSION = "1.0.0"
+APP_SUBTITLE = "Zapret By Kite · v1.1.0"
+APP_VERSION = "1.1.0"
 CORE_VERSION = core.CORE_VERSION
 
 WINDOW_W = 740
@@ -147,6 +147,9 @@ DEFAULT_CONFIG = {
     "tg_proxy_enabled": False,
     "tg_proxy_port": core.DEFAULT_TG_PROXY_PORT,
     "tg_proxy_autostart": False,
+    "app_autostart": False,
+    "auto_activate_profile": False,
+    "routing_mode": "selected_only",
 }
 
 
@@ -190,6 +193,13 @@ class KiteZapretApp(ctk.CTk):
 
         self.core = core.ZapretCore(log=self._log_from_any_thread)
         self.config_path = self.core.root / "gui-config.json"
+        # --minimized: start hidden in system tray (no window flash)
+        self._minimized = ("--minimized" in sys.argv) or os.environ.get("KITEZAPRET_MINIMIZED", "").lower() in ("1", "true")
+        # %APPDATA%\KiteZapret durable user store + safe migration
+        try:
+            core.restore_user_data_from_appdata(self.core.root, self._log_from_any_thread)
+        except Exception:
+            pass
         self.config = self._load_config()
 
         ctk.set_default_color_theme("blue")
@@ -250,11 +260,20 @@ class KiteZapretApp(ctk.CTk):
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
+        # --minimized: start hidden in tray (no window flash)
+        if self._minimized:
+            self.after(0, self.withdraw)
+
         # auto-connect + tg proxy autostart
         if self.config.get("tg_proxy_autostart"):
             self.after(600, self._start_tg_proxy_async)
-        if self.config.get("auto_connect"):
+        # «Автоматически активировать выбранный профиль при запуске программы»
+        if self.config.get("auto_activate_profile") or self.config.get("auto_connect"):
             self.after(900, self._toggle_connect)
+
+        # ---- watchdog ----
+        self._watchdog = core.WinwsWatchdog(self.core, self._watchdog_restart, self._log_from_any_thread)
+        self._watchdog.start()
 
         self._log(f"{APP_TITLE} запущен. zapret v{CORE_VERSION}")
         self._log(f"Папка zapret: {self.core.root}")
@@ -294,6 +313,12 @@ class KiteZapretApp(ctk.CTk):
         try:
             self.config_path.parent.mkdir(parents=True, exist_ok=True)
             self.config_path.write_text(json.dumps(self.config, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+        # durable mirror + auto-backup in %APPDATA%\KiteZapret
+        try:
+            core.sync_user_data_to_appdata(self.core.root)
+            core.backup_user_data(self.core.root)
         except Exception:
             pass
 
@@ -568,7 +593,7 @@ class KiteZapretApp(ctk.CTk):
         self.auto_status = ctk.CTkLabel(s, text="", font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w")
         self.auto_status.pack(fill="x", padx=24, pady=(4, 0))
 
-        # ---- local TG proxy (v1.0.0) ----
+        # ---- local TG proxy (v1.1.0) ----
         tcard = self._card(s); tcard.pack(fill="x", padx=24, pady=(10, 8))
         trow = ctk.CTkFrame(tcard, fg_color="transparent"); trow.pack(fill="x", padx=14, pady=12)
         tinfo = ctk.CTkFrame(trow, fg_color="transparent"); tinfo.pack(side="left", fill="x", expand=True)
@@ -999,14 +1024,24 @@ class KiteZapretApp(ctk.CTk):
             "Поднимать SOCKS5 127.0.0.1 при старте лаунчера",
             bool(self.config.get("tg_proxy_autostart", False)), self._on_tg_autostart_toggle)
 
-        # ---- core update card (v1.0.0) ----
+        # ---- Windows autostart (Task Scheduler, no runtime UAC) + auto-activate ----
+        self.sw_app_autostart = self._make_switch(
+            tcard, "Запускать Kite Zapret вместе с Windows (свёрнутым в трей)",
+            "Планировщик задач: /sc onlogon /rl highest, --minimized; без запроса UAC при старте",
+            bool(self.config.get("app_autostart", False)), self._on_app_autostart_toggle)
+        self.sw_auto_activate = self._make_switch(
+            tcard, "Автоматически активировать выбранный профиль при запуске программы",
+            "При старте сразу запускать последний активный профиль winws.exe",
+            bool(self.config.get("auto_activate_profile", False)), self._on_auto_activate_toggle)
+
+        # ---- core update card (v1.1.0) ----
         ucard = self._card(s); ucard.pack(fill="x", padx=24, pady=8)
-        ctk.CTkLabel(ucard, text="Обновление ядра Zapret", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w", padx=16, pady=(12, 4))
+        ctk.CTkLabel(ucard, text="Обновление Kite Zapret", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w", padx=16, pady=(12, 4))
         urow = ctk.CTkFrame(ucard, fg_color="transparent"); urow.pack(fill="x", padx=16, pady=(0, 8))
         self.core_version_label = ctk.CTkLabel(urow, text=f"Текущая версия: v{CORE_VERSION}", font=ctk.CTkFont(size=12), anchor="w")
         self.core_version_label.pack(side="left")
         self.check_update_btn = ctk.CTkButton(urow, text="Проверить обновления", width=180, height=34, corner_radius=self._radius(),
-                                              command=self._check_core_update)
+                                              command=self._check_self_update)
         self.check_update_btn.pack(side="right"); self._track(self.check_update_btn, fg_color="pair", hover_color="pair", text_color="on_accent")
         self.update_status = ctk.CTkLabel(ucard, text="", font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w", justify="left")
         self.update_status.pack(fill="x", padx=16, pady=(0, 8))
@@ -1099,7 +1134,7 @@ class KiteZapretApp(ctk.CTk):
         threading.Thread(target=work, daemon=True).start()
 
     # ==================================================================
-    # TG PROXY (v1.0.0)
+    # TG PROXY (v1.1.0)
     # ==================================================================
 
     def _on_tg_port_change(self) -> None:
@@ -1114,9 +1149,19 @@ class KiteZapretApp(ctk.CTk):
         self._save_config(); self._refresh_tg_status()
 
     def _on_tg_autostart_toggle(self) -> None:
-        # find switch in tcard — we stored it last; track manually
         sw = self._tg_autostart_switch
         self.config["tg_proxy_autostart"] = bool(sw.get()); self._save_config()
+
+    def _on_app_autostart_toggle(self) -> None:
+        enabled = bool(self.sw_app_autostart.get())
+        self.config["app_autostart"] = enabled; self._save_config()
+        def work():
+            ok = core.set_autostart_task(enabled, log=self._log)
+            self._log("Автозапуск Kite Zapret (свёрнутым в трей) " + ("включён" if enabled and ok else "выключен"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_auto_activate_toggle(self) -> None:
+        self.config["auto_activate_profile"] = bool(self.sw_auto_activate.get()); self._save_config()
 
     def _toggle_tg_proxy(self) -> None:
         if self.tg_proxy.is_running:
@@ -1161,7 +1206,7 @@ class KiteZapretApp(ctk.CTk):
             self._log(f"Не удалось открыть Telegram: {e}")
 
     # ==================================================================
-    # CORE UPDATE (v1.0.0)
+    # CORE UPDATE (v1.1.0)
     # ==================================================================
 
     def _check_core_update(self) -> None:
@@ -1172,6 +1217,75 @@ class KiteZapretApp(ctk.CTk):
             info = core.check_core_update(CORE_VERSION)
             self.after(0, lambda: self._apply_update_info(info))
         threading.Thread(target=work, daemon=True).start()
+
+    def _check_self_update(self) -> None:
+        """«Проверить обновления на GitHub» -> kite-official/kite-zapret + «Скачать и обновить автоматически»."""
+        self.update_status.configure(text="Проверка обновлений Kite Zapret…")
+        self.check_update_btn.configure(state="disabled")
+
+        def work():
+            info = core.check_self_update(APP_VERSION)
+            self.after(0, lambda: self._apply_self_update_info(info))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _apply_self_update_info(self, info: dict) -> None:
+        self.check_update_btn.configure(state="normal")
+        self._pending_self_update = info
+        if not info.get("ok"):
+            self.update_status.configure(text=info.get("message", "Ошибка проверки")); return
+        if info.get("update_available"):
+            self.update_status.configure(text=info.get("message", "") + " · настройки и списки будут сохранены")
+            self.check_update_btn.configure(text="Скачать и обновить автоматически", command=self._download_self_update)
+        else:
+            self.update_status.configure(text=info.get("message", ""))
+
+    def _download_self_update(self) -> None:
+        info = getattr(self, "_pending_self_update", {}) or {}
+        url = info.get("download_url")
+        if not url:
+            self.update_status.configure(text="Нет ссылки на скачивание обновления."); return
+        self.update_status.configure(text="Скачивание и установка обновления… (сохраняем настройки и списки)")
+        self.check_update_btn.configure(state="disabled")
+
+        def work():
+            # preserve gui-config.json + lists/*-user.txt + profiles
+            core.backup_user_data(self.core.root)
+            core.sync_user_data_to_appdata(self.core.root)
+            res = core.apply_self_update(self.core.root, url, log=self._log,
+                                         current_version=APP_VERSION, latest_version=info.get("latest_version"))
+            self.after(0, lambda: self._apply_self_update_result(res))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _apply_self_update_result(self, res: dict) -> None:
+        if res.get("ok"):
+            self.update_status.configure(text=res.get("message", "Обновление установлено. Перезапуск…"))
+            self._log("Настройки и пользовательские списки сохранены. Перезапуск на новой версии…")
+            self.after(1500, self._restart_program)
+        else:
+            self.check_update_btn.configure(state="normal", text="Скачать и обновить автоматически")
+            self.update_status.configure(text=res.get("message", "Ошибка обновления"))
+
+    def _restart_program(self) -> None:
+        try:
+            self._save_config()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_watchdog"):
+                self._watchdog.stop()
+        except Exception:
+            pass
+        try:
+            self.tray.stop()
+        except Exception:
+            pass
+        # relaunch new exe (no window flash), then exit current process
+        core.restart_program()
+        try:
+            self.destroy()
+        except Exception:
+            pass
+        os._exit(0)
 
     def _apply_update_info(self, info: dict) -> None:
         self.check_update_btn.configure(state="normal")
@@ -1488,7 +1602,13 @@ class KiteZapretApp(ctk.CTk):
                 return
         except Exception:
             return
-        self._refresh_status_once(); self._refresh_tg_status(); self.after(2000, self._poll_status)
+        self._refresh_status_once(); self._refresh_tg_status()
+        if hasattr(self, "_watchdog"):
+            try:
+                self._watchdog.tick()
+            except Exception:
+                pass
+        self.after(2000, self._poll_status)
 
     def _refresh_status_once(self) -> None:
         threading.Thread(target=self._collect_status, daemon=True).start()
@@ -1546,6 +1666,15 @@ class KiteZapretApp(ctk.CTk):
 
     def _refresh_diagnostics(self) -> None:
         self._refresh_status_once()
+
+    def _watchdog_restart(self) -> None:
+        """Watchdog: restart last active standalone profile."""
+        try:
+            strategy = self._current_strategy_path()
+            if strategy is not None and self.core._proc is not None:
+                self.core.start(strategy)
+        except Exception as e:
+            self._log(f"watchdog restart error: {e}")
 
     # ---- live latency test ----
     def _schedule_ping(self) -> None:
