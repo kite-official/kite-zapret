@@ -547,73 +547,165 @@ class SlipuzzZapretApp(ctk.CTk):
 
     def _build_home(self) -> None:
         s = self._section("Главная")
-        self._title(s, "Главная", "Подключение и выбор стратегии")
+        self._title(s, "Главная", "Всё в одном месте · геймерский режим")
 
-        card = self._card(s); card.pack(fill="x", padx=24, pady=8)
-        row = ctk.CTkFrame(card, fg_color="transparent"); row.pack(fill="x", padx=18, pady=16)
-        self.status_dot = ctk.CTkLabel(row, text="", width=44)
-        self.status_dot.pack(side="left")
-        info = ctk.CTkFrame(row, fg_color="transparent"); info.pack(side="left", fill="x", expand=True)
-        self.status_label = ctk.CTkLabel(info, text="Отключено", font=ctk.CTkFont(size=18, weight="bold"), anchor="w")
+        s.grid_columnconfigure(0, weight=1)
+        s.grid_columnconfigure(1, weight=1)
+        s.grid_rowconfigure(99, weight=1)
+        colw = max(280, int(WINDOW_W / 2) - 40)
+
+        # ============================================================
+        # CARD 1 — ВКЛЮЧИТЬ ZAPRET
+        # ============================================================
+        z = self._card(s); z.grid(row=2, column=0, sticky="nsew", padx=(24, 8), pady=10)
+        z.configure(width=colw); z.grid_propagate(False)
+        zt = ctk.CTkLabel(z, text="ZAPRET", font=ctk.CTkFont(size=13, weight="bold"), anchor="w")
+        zt.pack(anchor="w", padx=18, pady=(14, 4))
+
+        zrow = ctk.CTkFrame(z, fg_color="transparent"); zrow.pack(fill="x", padx=18, pady=(2, 6))
+        self.status_dot = ctk.CTkLabel(zrow, text="", width=40); self.status_dot.pack(side="left")
+        zinfo = ctk.CTkFrame(zrow, fg_color="transparent"); zinfo.pack(side="left", fill="x", expand=True)
+        self.status_label = ctk.CTkLabel(zinfo, text="Отключено", font=ctk.CTkFont(size=17, weight="bold"), anchor="w")
         self.status_label.pack(anchor="w")
-        self.status_sub = ctk.CTkLabel(info, text="winws.exe не запущен", font=ctk.CTkFont(size=11),
-                                       text_color=("gray45", "gray60"), anchor="w")
+        self.status_sub = ctk.CTkLabel(zinfo, text="winws.exe не запущен", font=ctk.CTkFont(size=11),
+                                       text_color=("gray45", "gray60"), anchor="w", justify="left", wraplength=colw - 90)
         self.status_sub.pack(anchor="w")
-        self.ping_label = ctk.CTkLabel(info, text="", font=ctk.CTkFont(size=11),
-                                       text_color=("gray45", "gray60"), anchor="w")
+        # legacy single-line ping kept, plus 3 even pills below
+        self.ping_label = ctk.CTkLabel(zinfo, text="", font=ctk.CTkFont(size=10),
+                                       text_color=("gray45", "gray60"), anchor="w", justify="left", wraplength=colw - 90)
         self.ping_label.pack(anchor="w", pady=(2, 0))
 
-        self.main_button = ctk.CTkButton(s, text="ВКЛЮЧИТЬ", height=52, corner_radius=self._radius(),
-                                         font=ctk.CTkFont(size=17, weight="bold"), command=self._toggle_connect)
-        self.main_button.pack(fill="x", padx=24, pady=(8, 10))
-        self._track(self.main_button, fg_color="pair", hover_color="pair", text_color="on_accent")
-        self._track_round(self.main_button)
-
-        scard = self._card(s); scard.pack(fill="x", padx=24, pady=6)
-        srow = ctk.CTkFrame(scard, fg_color="transparent"); srow.pack(fill="x", padx=14, pady=12)
-        ctk.CTkLabel(srow, text="Стратегия", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
-        self.strategy_menu = ctk.CTkOptionMenu(srow, values=["—"], command=self._on_strategy_change, width=240, corner_radius=self._radius())
-        self.strategy_menu.pack(side="right")
+        # strategy
+        srow = ctk.CTkFrame(z, fg_color="transparent"); srow.pack(fill="x", padx=18, pady=(4, 4))
+        ctk.CTkLabel(srow, text="Стратегия", font=ctk.CTkFont(size=12, weight="bold")).pack(anchor="w")
+        self.strategy_menu = ctk.CTkOptionMenu(z, values=["—"], command=self._on_strategy_change,
+                                               corner_radius=self._radius(), width=max(200, colw - 36))
+        self.strategy_menu.pack(fill="x", padx=18, pady=(0, 8))
         self._track(self.strategy_menu, fg_color="pair", button_color="pair", button_hover_color="pair", text_color="on_accent")
         self._track_round(self.strategy_menu)
 
-        btn_row = ctk.CTkFrame(s, fg_color="transparent"); btn_row.pack(fill="x", padx=24, pady=6)
-        btn_row.grid_columnconfigure((0, 1), weight=1)
+        # gamer quick toggles
+        trow = ctk.CTkFrame(z, fg_color="transparent"); trow.pack(fill="x", padx=18, pady=(2, 6))
+        trow.grid_columnconfigure((0, 1), weight=1, uniform="toggles")
+        gf = ctk.CTkFrame(trow, fg_color="transparent"); gf.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        ctk.CTkLabel(gf, text="Игровой фильтр (UDP)", font=ctk.CTkFont(size=11, weight="bold"), anchor="w",
+                     justify="left", wraplength=(colw // 2) - 30).pack(anchor="w")
+        self.game_switch = ctk.CTkSwitch(gf, text="", width=46, command=self._on_game_toggle)
+        self.game_switch.pack(anchor="w", pady=(3, 0)); self._track(self.game_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
+        try:
+            if self.core.game_filter().enabled:
+                self.game_switch.select()
+        except Exception:
+            pass
+        ipf = ctk.CTkFrame(trow, fg_color="transparent"); ipf.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        ctk.CTkLabel(ipf, text="Фильтр IPSet", font=ctk.CTkFont(size=11, weight="bold"), anchor="w",
+                     justify="left", wraplength=(colw // 2) - 30).pack(anchor="w")
+        self.ipset_switch = ctk.CTkSwitch(ipf, text="", width=46, command=self._on_ipset_toggle)
+        self.ipset_switch.pack(anchor="w", pady=(3, 0)); self._track(self.ipset_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
+        try:
+            if self.core.ipset_mode() != "none":
+                self.ipset_switch.select()
+        except Exception:
+            pass
+        # IPSet segmented kept for full control (none/loaded/any)
+        self.ipset_seg = ctk.CTkSegmentedButton(z, values=IPSET_OPTIONS, command=self._on_ipset_change,
+                                                corner_radius=self._radius())
+        self.ipset_seg.pack(fill="x", padx=18, pady=(0, 8)); self._track(self.ipset_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent"); self._track_round(self.ipset_seg)
+
+        # main big button
+        self.main_button = ctk.CTkButton(z, text="ВКЛЮЧИТЬ ZAPRET", height=52, corner_radius=self._radius(),
+                                         font=ctk.CTkFont(size=16, weight="bold"), command=self._toggle_connect)
+        self.main_button.pack(fill="x", padx=18, pady=(4, 8))
+        self._track(self.main_button, fg_color="pair", hover_color="pair", text_color="on_accent"); self._track_round(self.main_button)
+
+        # auto + restart row
+        btn_row = ctk.CTkFrame(z, fg_color="transparent"); btn_row.pack(fill="x", padx=18, pady=(0, 6)); btn_row.grid_columnconfigure((0, 1), weight=1)
         self.auto_button = ctk.CTkButton(btn_row, text="Автоподбор лучшей стратегии", height=42, corner_radius=self._radius(),
-                                         font=ctk.CTkFont(size=13, weight="bold"), command=self._auto_select)
-        self.auto_button.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        self._track(self.auto_button, fg_color="pair", hover_color="pair", text_color="on_accent")
-        self._track_round(self.auto_button)
+                                         font=ctk.CTkFont(size=12, weight="bold"), command=self._auto_select)
+        self.auto_button.grid(row=0, column=0, sticky="ew", padx=(0, 4)); self._track(self.auto_button, fg_color="pair", hover_color="pair", text_color="on_accent"); self._track_round(self.auto_button)
         self.restart_button = ctk.CTkButton(btn_row, text="Перезапустить", height=42, corner_radius=self._radius(),
-                                            font=ctk.CTkFont(size=13), command=self._restart,
-                                            fg_color=("gray80", "gray24"), text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
-        self.restart_button.grid(row=0, column=1, sticky="ew", padx=(6, 0))
-        self._track_round(self.restart_button)
+                                            font=ctk.CTkFont(size=12), command=self._restart, fg_color=("gray80", "gray24"),
+                                            text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
+        self.restart_button.grid(row=0, column=1, sticky="ew", padx=(4, 0)); self._track_round(self.restart_button)
 
-        self.auto_progress = ctk.CTkProgressBar(s, height=8, corner_radius=4); self.auto_progress.pack(fill="x", padx=24, pady=(8, 0))
-        self.auto_progress.set(0); self._track(self.auto_progress, progress_color="pair")
-        self.auto_status = ctk.CTkLabel(s, text="", font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w")
-        self.auto_status.pack(fill="x", padx=24, pady=(4, 0))
+        self.auto_progress = ctk.CTkProgressBar(z, height=8, corner_radius=4); self.auto_progress.pack(fill="x", padx=18, pady=(4, 0)); self.auto_progress.set(0); self._track(self.auto_progress, progress_color="pair")
+        self.auto_status = ctk.CTkLabel(z, text="", font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w", justify="left", wraplength=colw - 36); self.auto_status.pack(fill="x", padx=18, pady=(3, 12))
 
-        # ---- local TG proxy (v1.1.0) ----
-        tcard = self._card(s); tcard.pack(fill="x", padx=24, pady=(10, 8))
-        trow = ctk.CTkFrame(tcard, fg_color="transparent"); trow.pack(fill="x", padx=14, pady=12)
+        # 3 even live-ping pills
+        ping_row = ctk.CTkFrame(z, fg_color="transparent"); ping_row.pack(fill="x", padx=18, pady=(0, 14)); ping_row.grid_columnconfigure((0, 1, 2), weight=1, uniform="ping")
+        self.ping_pills = {}
+        for i, name in enumerate(PING_TARGETS.keys()):
+            pill = ctk.CTkLabel(ping_row, text=f"{name} —", font=ctk.CTkFont(size=11, weight="bold"), anchor="center",
+                                corner_radius=self._radius(), fg_color=("gray92", "gray16"), height=32, wraplength=80)
+            pill.grid(row=0, column=i, sticky="ew", padx=2); self.ping_pills[name] = pill
+
+        # ============================================================
+        # CARD 2 — TELEGRAM PROXY (tg-ws-proxy)
+        # ============================================================
+        t = self._card(s); t.grid(row=2, column=1, sticky="nsew", padx=(8, 24), pady=10)
+        t.configure(width=colw); t.grid_propagate(False)
+        ctk.CTkLabel(t, text="TELEGRAM PROXY", font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w", padx=18, pady=(14, 4))
+
+        trow = ctk.CTkFrame(t, fg_color="transparent"); trow.pack(fill="x", padx=18, pady=(4, 6))
         tinfo = ctk.CTkFrame(trow, fg_color="transparent"); tinfo.pack(side="left", fill="x", expand=True)
         port = int(self.config.get("tg_proxy_port", 1080))
-        ctk.CTkLabel(tinfo, text="Локальный TG-прокси", font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w")
+        ctk.CTkLabel(tinfo, text="TG WS PROXY", font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w")
         self.tg_status_label = ctk.CTkLabel(tinfo, text=f"127.0.0.1:{port} · выключен", font=ctk.CTkFont(size=11),
-                                            text_color=("gray45", "gray60"), anchor="w")
+                                            text_color=("gray45", "gray60"), anchor="w", justify="left", wraplength=colw - 120)
         self.tg_status_label.pack(anchor="w")
-        right = ctk.CTkFrame(trow, fg_color="transparent"); right.pack(side="right")
-        self.tg_button = ctk.CTkButton(right, text="TG-прокси", width=120, height=36, corner_radius=self._radius(),
-                                       command=self._toggle_tg_proxy, fg_color=("gray80", "gray24"),
-                                       text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
-        self.tg_button.pack(side="left", padx=(0, 8))
-        self.tg_connect_btn = ctk.CTkButton(right, text="Подключить Telegram в 1 клик", height=36, corner_radius=self._radius(),
-                                            command=self._connect_telegram, font=ctk.CTkFont(size=12))
-        self.tg_connect_btn.pack(side="left")
-        self._track(self.tg_connect_btn, fg_color="pair", hover_color="pair", text_color="on_accent")
-        self._track_round(self.tg_button); self._track_round(self.tg_connect_btn)
+        self.tg_switch = ctk.CTkSwitch(trow, text="tg-ws-proxy", width=46, command=self._toggle_tg_proxy)
+        self.tg_switch.pack(side="right", padx=(4, 0)); self._track(self.tg_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
+        self.tg_button = self.tg_switch
+        if self.tg_proxy.is_running:
+            self.tg_switch.select()
+
+        self.tg_button2 = ctk.CTkButton(t, text="TG-прокси", height=36, corner_radius=self._radius(),
+                                        command=self._toggle_tg_proxy, fg_color=("gray80", "gray24"),
+                                        text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
+        self.tg_button2.pack(fill="x", padx=18, pady=(2, 8)); self._track_round(self.tg_button2)
+
+        # one-click — generous width so no letters are cut off
+        self.tg_connect_btn = ctk.CTkButton(t, text="Подключить Telegram в 1 клик", height=44, corner_radius=self._radius(),
+                                            command=self._connect_telegram, font=ctk.CTkFont(size=13, weight="bold"))
+        self.tg_connect_btn.pack(fill="x", padx=18, pady=(4, 14))
+        self._track(self.tg_connect_btn, fg_color="pair", hover_color="pair", text_color="on_accent"); self._track_round(self.tg_connect_btn)
+
+        # smooth entrance animation (non-fatal)
+        self._animate_entrance([z, t])
+
+    def _animate_entrance(self, widgets, steps: int = 6) -> None:
+        """Smooth fade-in of cards on startup (best-effort; never fatal)."""
+        try:
+            for w in widgets:
+                try:
+                    w.configure(fg_color=self._scheme().get("card", ("white", "gray16")))
+                except Exception:
+                    pass
+
+            def _pulse(i: int = 0):
+                try:
+                    accent = self._accent_current()
+                    border = self._scheme().get("border", ("gray88", "gray24"))
+                    frac = (i + 1) / steps
+                    for w in widgets:
+                        try:
+                            w.configure(border_color=border if frac >= 1 else accent)
+                        except Exception:
+                            pass
+                    if i + 1 < steps:
+                        self.after(45, lambda: _pulse(i + 1))
+                    else:
+                        for w in widgets:
+                            try:
+                                w.configure(border_color=border)
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
+
+            self.after(60, _pulse)
+        except Exception:
+            pass
 
     # ==================================================================
     # SECTION: ФИЛЬТРЫ И СЕТЬ
@@ -629,9 +721,9 @@ class SlipuzzZapretApp(ctk.CTk):
         ctk.CTkLabel(ginfo, text="Game Filter", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w")
         ctk.CTkLabel(ginfo, text="Расширенный перехват игрового трафика (TCP+UDP 1024-65535)",
                      font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w").pack(anchor="w")
-        self.game_switch = ctk.CTkSwitch(grow, text="", width=46, command=self._on_game_toggle)
-        self.game_switch.pack(side="right")
-        self._track(self.game_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
+        self.game_switch_filters = ctk.CTkSwitch(grow, text="", width=46, command=self._on_game_toggle)
+        self.game_switch_filters.pack(side="right")
+        self._track(self.game_switch_filters, progress_color="pair", button_color="pair", button_hover_color="pair")
 
         # ---- QUIC reset (UDP 443) ----
         qcard = self._card(s); qcard.pack(fill="x", padx=24, pady=8)
@@ -1190,7 +1282,13 @@ class SlipuzzZapretApp(ctk.CTk):
         running = self.tg_proxy.is_running
         try:
             self.tg_status_label.configure(text=f"127.0.0.1:{port} · " + ("включён" if running else "выключен"))
-            self.tg_button.configure(text="TG-прокси: вкл" if running else "TG-прокси")
+        except Exception:
+            pass
+        try:
+            if running:
+                self.tg_switch.select()
+            else:
+                self.tg_switch.deselect()
         except Exception:
             pass
 
@@ -1539,9 +1637,11 @@ class SlipuzzZapretApp(ctk.CTk):
         self._save_config()
         self._log(f"Сброс QUIC (UDP 443): {'включён' if enabled else 'выключен'} (перезапустите обход)")
 
-    def _on_game_toggle(self) -> None:
-        enabled = bool(self.game_switch.get())
+    def _on_game_toggle(self, *_args) -> None:
+        sw = getattr(self, "game_switch", None) or getattr(self, "game_switch_filters", None)
+        enabled = bool(sw.get()) if sw is not None else False
         self.core.set_game_filter_enabled(enabled)
+        self._refresh_game_switch()
         self._log(f"Game Filter: {'включён' if enabled else 'выключен'} (перезапустите обход)")
 
     def _on_ipset_change(self, mode: str) -> None:
@@ -1551,20 +1651,43 @@ class SlipuzzZapretApp(ctk.CTk):
             self._log(f"IPSet Filter: ошибка {e}")
         self._refresh_ipset_seg()
 
+    def _on_ipset_toggle(self) -> None:
+        """Геймерский тумблер «Фильтр IPSet»."""
+        enabled = bool(getattr(self, "ipset_switch", None) and self.ipset_switch.get())
+        self._on_ipset_change("loaded" if enabled else "none")
+
     def _refresh_ipset_seg(self) -> None:
         try:
-            self.ipset_seg.set(self.core.ipset_mode())
+            mode = self.core.ipset_mode()
+        except Exception:
+            mode = "none"
+        try:
+            self.ipset_seg.set(mode)
+        except Exception:
+            pass
+        try:
+            if mode != "none":
+                self.ipset_switch.select()
+            else:
+                self.ipset_switch.deselect()
         except Exception:
             pass
 
     def _refresh_game_switch(self) -> None:
         try:
-            if self.core.game_filter().enabled:
-                self.game_switch.select()
-            else:
-                self.game_switch.deselect()
+            enabled = self.core.game_filter().enabled
         except Exception:
-            pass
+            enabled = False
+        for sw in (getattr(self, "game_switch", None), getattr(self, "game_switch_filters", None)):
+            try:
+                if sw is None:
+                    continue
+                if enabled:
+                    sw.select()
+                else:
+                    sw.deselect()
+            except Exception:
+                pass
 
     def _sync_filters(self) -> None:
         self._refresh_ipset_seg(); self._refresh_game_switch()
@@ -1655,7 +1778,7 @@ class SlipuzzZapretApp(ctk.CTk):
         else:
             self.status_sub.configure(text="winws.exe не запущен")
         if not self._busy:
-            self.main_button.configure(text="ВЫКЛЮЧИТЬ" if running else "ВКЛЮЧИТЬ", state="normal")
+            self.main_button.configure(text="ВЫКЛЮЧИТЬ" if running else "ВКЛЮЧИТЬ ZAPRET", state="normal")
         self._schedule_ping()
 
         if hasattr(self, "diag_cards"):
@@ -1721,6 +1844,13 @@ class SlipuzzZapretApp(ctk.CTk):
             parts.append(f"{name} {v} ms" if v is not None else f"{name} —")
         if hasattr(self, "ping_label"):
             self.ping_label.configure(text="   ".join(parts))
+        pills = getattr(self, "ping_pills", None) or {}
+        for name, pill in pills.items():
+            try:
+                v = results.get(name)
+                pill.configure(text=f"{name} {v} ms" if v is not None else f"{name} —")
+            except Exception:
+                pass
 
     # ==================================================================
     # LOGGING
