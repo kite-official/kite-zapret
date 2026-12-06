@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Slipuzz Zapret - GUI для zapret на Windows" width="100%" />
+<img src="assets/banner.svg" alt="Slipuzz Zapret - GUI для zapret и WinDivert на Windows" width="100%" />
 
 <br />
 
