@@ -400,15 +400,14 @@ class SlipuzzZapretApp(ctk.CTk):
         return theme if theme in ("light", "dark", "system") else "system"
 
     def _apply_appearance(self) -> None:
-        # Native Windows Acrylic + beautiful blurred Liquid Glass wallpaper
+        # plain opaque window; wallpaper shown via _bg_label; NO transparency key
         try:
             glass_kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
             if hasattr(self, "_glass"):
                 self._glass.kind = glass_kind
             ctk.set_appearance_mode("dark" if glass_kind == "dark" else "light")
-            # NOTE: do NOT paint the window with a transparent key (#010203);
-            # that hides everything and leaves only the tray icon.
-            self.configure(fg_color=TRANSPARENT_KEY)
+            scheme = self._scheme()
+            self.configure(fg_color=scheme.get("bg", ("gray98", "gray11")))
             self.wm_attributes("-transparentcolor", "")
         except Exception:
             pass
@@ -443,11 +442,10 @@ class SlipuzzZapretApp(ctk.CTk):
         radius = self._radius()
         scheme = self._scheme()
 
-        # frames — content transparent (#010203 key) so native Acrylic shows
+        # frames — content transparent; wallpaper behind; NO transparency key
         try:
             self.nav.configure(fg_color="transparent")
             self.content.configure(fg_color="transparent")
-            self.configure(fg_color=TRANSPARENT_KEY)
         except Exception:
             pass
         for card in list(self._cards):
@@ -531,32 +529,15 @@ class SlipuzzZapretApp(ctk.CTk):
 
     # ---- native Windows Acrylic + character overlay ----
     def _apply_acrylic(self) -> None:
-        """Enable system Windows Acrylic on the top-level window.
+        """Safe no-op.
 
-        IMPORTANT: do NOT use `-transparentcolor` / `#010203` key here.
-        Painting the whole window with a transparent key hides the app
-        (only the tray icon remains). Real blur is provided by native
-        Windows Acrylic + the beautiful programmatically-blurred Liquid
-        Glass wallpaper (`_render_background` + `GlassCard`).
+        We intentionally do NOT use `-transparentcolor` / `#010203`, do NOT
+        apply DWM Acrylic, and do NOT apply any blur. A plain opaque window
+        is guaranteed visible on every Windows; `_render_background` shows
+        the wallpaper, `GlassCard` is a normal bordered card.
         """
-        # ensure no color-key transparency remains on the window
         try:
             self.wm_attributes("-transparentcolor", "")
-        except Exception:
-            pass
-        # NOTE: no `-transparentcolor`; keep window opaque so it is visible
-        mode = (self.config.get("background_mode") or "Acrylic + Персонаж")
-        if mode == "Сплошной":
-            accent_state = acrylic.ACCENT_DISABLED
-        else:
-            accent_state = acrylic.ACCENT_ENABLE_ACRYLICBLURBEHIND
-        theme = "dark" if (self.config.get("acrylic_theme") or "Тёмная") != "Светлая" else "light"
-        try:
-            opacity = float(self.config.get("acrylic_opacity", 0.75))
-        except Exception:
-            opacity = 0.75
-        try:
-            acrylic.set_accent(self, accent_state, theme, opacity)
         except Exception:
             pass
 
@@ -658,11 +639,7 @@ class SlipuzzZapretApp(ctk.CTk):
                     card.refresh()
                 except Exception:
                     pass
-            # re-apply native Acrylic + character (never fatal)
-            try:
-                self._apply_acrylic()
-            except Exception:
-                pass
+            # character overlay (never fatal); acrylic disabled
             try:
                 self._apply_character()
             except Exception:
