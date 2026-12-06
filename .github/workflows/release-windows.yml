@@ -83,6 +83,7 @@ jobs:
             --icon "${{ steps.paths.outputs.ico }}" `
             --add-data "${{ steps.paths.outputs.ico }};." `
             --add-data "${{ steps.paths.outputs.png }};." `
+            --add-data "${{ steps.paths.outputs.src }}\assets;assets" `
             --collect-all customtkinter `
             --collect-all pystray `
             --collect-all darkdetect `

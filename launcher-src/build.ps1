@@ -23,6 +23,7 @@ $BUILDTMP = (Join-Path $SRC "_pyinstaller_temp")
 $ICO     = (Join-Path $SRC "app.ico")
 $PNG     = (Join-Path $SRC "app.png")
 $ENTRY   = (Join-Path $SRC "app.py")
+$ASSETS  = (Join-Path $SRC "assets")
 
 New-Item -ItemType Directory -Force -Path $WORK | Out-Null
 New-Item -ItemType Directory -Force -Path $DIST | Out-Null
@@ -35,6 +36,7 @@ New-Item -ItemType Directory -Force -Path $BUILDTMP | Out-Null
 $ICO_ABS  = (Resolve-Path $ICO).Path
 $PNG_ABS  = (Resolve-Path $PNG).Path
 $ENTRY_ABS = (Resolve-Path $ENTRY).Path
+$ASSETS_ABS = if (Test-Path $ASSETS) { (Resolve-Path $ASSETS).Path } else { $null }
 $WORK_ABS = (Resolve-Path $WORK).Path
 $DIST_ABS = (Resolve-Path $DIST).Path
 $TMP_ABS  = (Resolve-Path $BUILDTMP).Path
@@ -48,6 +50,8 @@ $args = @(
     "--icon", $ICO_ABS,
     "--add-data", ($ICO_ABS + ";."),
     "--add-data", ($PNG_ABS + ";."),
+    # Liquid Glass: bundle launcher-src\assets (wallpaper_default.* + custom assets)
+    "--add-data", ($(if ($ASSETS_ABS) { $ASSETS_ABS } else { (Join-Path $SRC 'assets') }) + ";assets"),
     "--collect-all", "customtkinter",
     "--collect-all", "pystray",
     "--collect-all", "darkdetect",
