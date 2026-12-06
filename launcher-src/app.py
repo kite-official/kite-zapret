@@ -538,7 +538,13 @@ class SlipuzzZapretApp(ctk.CTk):
         except Exception:
             pass
         try:
-            self.configure(fg_color=TRANSPARENT_KEY)
+            current = None
+            try:
+                current = self.cget("fg_color")
+            except Exception:
+                current = None
+            if current != TRANSPARENT_KEY:
+                self.configure(fg_color=TRANSPARENT_KEY)
         except Exception:
             pass
         mode = (self.config.get("background_mode") or "Acrylic + Персонаж")
@@ -635,29 +641,36 @@ class SlipuzzZapretApp(ctk.CTk):
 
     def _render_all_glass(self) -> None:
         """Force redraw once widgets have real sizes (startup / resize)."""
+        # reentrancy guard: don't recurse via <Configure> triggered by configure()/wm_attributes
+        if getattr(self, "_rendering_glass", False):
+            return
+        self._rendering_glass = True
         self._bg_after = None
         try:
-            self.update_idletasks()
-        except Exception:
-            pass
-        try:
-            self._render_background()
-        except Exception:
-            pass
-        for card in list(self._cards):
             try:
-                card.refresh()
+                self.update_idletasks()
             except Exception:
                 pass
-        # re-apply native Acrylic + character (never fatal)
-        try:
-            self._apply_acrylic()
-        except Exception:
-            pass
-        try:
-            self._apply_character()
-        except Exception:
-            pass
+            try:
+                self._render_background()
+            except Exception:
+                pass
+            for card in list(self._cards):
+                try:
+                    card.refresh()
+                except Exception:
+                    pass
+            # re-apply native Acrylic + character (never fatal)
+            try:
+                self._apply_acrylic()
+            except Exception:
+                pass
+            try:
+                self._apply_character()
+            except Exception:
+                pass
+        finally:
+            self._rendering_glass = False
 
     def _open_telegram(self) -> None:
         url = "https://t.me/slipuzz"
