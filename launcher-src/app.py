@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Optional
 
 import ctypes
+import tkinter as tk
 import customtkinter as ctk
 
 _HERE = Path(__file__).resolve().parent
@@ -37,6 +38,8 @@ import tg_engine  # noqa: E402
 import glass  # noqa: E402
 from glass import LiquidGlassRenderer, find_default_wallpaper  # noqa: E402
 from glass_card import GlassCard  # noqa: E402
+import acrylic  # noqa: E402
+from acrylic import TRANSPARENT_KEY  # noqa: E402
 from ui.icons import make_ctk_icon, make_ctk_image as svg_ctk_image  # noqa: E402
 from icons import (  # noqa: E402
     ACCENTS, ACCENT_LABELS, BRIGHT_ACCENTS, DARK_ON_ACCENT, WHITE_ON_ACCENT,
@@ -159,7 +162,13 @@ DEFAULT_CONFIG = {
     "glass_kind": "light",               # "light" | "dark"
     "glass_alpha": 0.70,                 # card tint opacity ~65-75%
     "glass_blur": 18,                    # GaussianBlur radius
-    "wallpaper_path": "",                # custom wallpaper; "" = launcher-src/assets/wallpaper_default.*
+    "wallpaper_path": "",                # custom character/wallpaper; "" = launcher-src/assets/wallpaper_default.*
+    # ---- native Windows Acrylic ----
+    "background_mode": "Acrylic + Персонаж",   # Acrylic + Персонаж | Чистый Acrylic | Сплошной
+    "acrylic_theme": "Тёмная",                 # Тёмная | Светлая
+    "acrylic_opacity": 0.75,                   # DWM GradientColor alpha 0..1
+    "character_path": "",                      # custom character image; "" = default
+    "remove_light_bg": True,                   # drop white/near-white pixels (R>240,G>240,B>240 -> a=0)
 }
 
 
@@ -200,6 +209,11 @@ def _format_log_line(msg: str) -> str:
 class SlipuzzZapretApp(ctk.CTk):
     def __init__(self):
         super().__init__()
+        # no flicker: stay hidden until UI is fully built + Acrylic applied
+        try:
+            self.withdraw()
+        except Exception:
+            pass
 
         self.core = core.ZapretCore(log=self._log_from_any_thread)
         self.config_path = self.core.root / "gui-config.json"
@@ -287,9 +301,25 @@ class SlipuzzZapretApp(ctk.CTk):
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
+        # native Acrylic + character, once UI has real sizes; then show window
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+        self._render_all_glass()
+        self._apply_acrylic()
+        self._apply_character()
         # --minimized: start hidden in tray (no window flash)
         if self._minimized:
-            self.after(0, self.withdraw)
+            try:
+                self.withdraw()
+            except Exception:
+                pass
+        else:
+            try:
+                self.deiconify()
+            except Exception:
+                pass
 
         # auto-connect + tg proxy autostart
         if self.config.get("tg_proxy_autostart"):
@@ -361,13 +391,13 @@ class SlipuzzZapretApp(ctk.CTk):
         return theme if theme in ("light", "dark", "system") else "system"
 
     def _apply_appearance(self) -> None:
-        # Liquid Glass: appearance follows the glass style, not OLED black
+        # Native Windows Acrylic; root + transparent containers use #010203 key
         glass_kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
         if hasattr(self, "_glass"):
             self._glass.kind = glass_kind
         ctk.set_appearance_mode("dark" if glass_kind == "dark" else "light")
         try:
-            self.configure(fg_color="#000000" if glass_kind == "dark" else "#FFFFFF")
+            self.configure(fg_color=TRANSPARENT_KEY)
         except Exception:
             pass
 
@@ -401,10 +431,11 @@ class SlipuzzZapretApp(ctk.CTk):
         radius = self._radius()
         scheme = self._scheme()
 
-        # frames — content transparent so wallpaper shows; no opaque fills
+        # frames — content transparent (#010203 key) so native Acrylic shows
         try:
             self.nav.configure(fg_color="transparent")
             self.content.configure(fg_color="transparent")
+            self.configure(fg_color=TRANSPARENT_KEY)
         except Exception:
             pass
         for card in list(self._cards):
@@ -486,6 +517,100 @@ class SlipuzzZapretApp(ctk.CTk):
             except Exception:
                 pass
 
+    # ---- native Windows Acrylic + character overlay ----
+    def _apply_acrylic(self) -> None:
+        """Enable system Windows Acrylic on the top-level window.
+
+        -transparentcolor #010203 + root #010203 + transparent containers:
+        pixels painted #010203 are 100% transparent and show real Acrylic.
+        """
+        try:
+            self.wm_attributes("-transparentcolor", TRANSPARENT_KEY)
+        except Exception:
+            pass
+        try:
+            self.configure(fg_color=TRANSPARENT_KEY)
+        except Exception:
+            pass
+        mode = (self.config.get("background_mode") or "Acrylic + Персонаж")
+        if mode == "Сплошной":
+            accent_state = acrylic.ACCENT_DISABLED
+        else:
+            accent_state = acrylic.ACCENT_ENABLE_ACRYLICBLURBEHIND
+        theme = "dark" if (self.config.get("acrylic_theme") or "Тёмная") != "Светлая" else "light"
+        try:
+            opacity = float(self.config.get("acrylic_opacity", 0.75))
+        except Exception:
+            opacity = 0.75
+        acrylic.set_accent(self, accent_state, theme, opacity)
+
+    def _apply_character(self) -> None:
+        """Place the character (Ванилла) bottom-right over Acrylic, no bg."""
+        if not hasattr(self, "_char_label"):
+            try:
+                self._char_label = tk.Label(self, image="", bg=TRANSPARENT_KEY,
+                                            borderwidth=0, highlightthickness=0)
+            except Exception:
+                self._char_label = None
+        if self._char_label is None:
+            return
+        mode = (self.config.get("background_mode") or "Acrylic + Персонаж")
+        show = (mode == "Acrylic + Персонаж")
+        if not show:
+            try:
+                self._char_label.place_forget()
+            except Exception:
+                pass
+            return
+        img = self._load_character_image()
+        if img is None:
+            try:
+                self._char_label.place_forget()
+            except Exception:
+                pass
+            return
+        try:
+            self._char_img = img  # keep reference
+            self._char_label.configure(image=img, bg=TRANSPARENT_KEY)
+            self._char_label.configure(image=img)
+            self._char_label.place(relx=1.0, rely=1.0, anchor="se", relwidth=0, relheight=0)
+            self._char_label.lift()
+        except Exception:
+            pass
+
+    def _character_path(self) -> Optional[str]:
+        custom = (self.config.get("wallpaper_path") or self.config.get("character_path") or "").strip()
+        if custom and os.path.isfile(custom):
+            return custom
+        d = getattr(self, "_default_wallpaper", None)
+        if d and os.path.isfile(d):
+            return d
+        try:
+            return find_default_wallpaper(str(_resource_path("assets")))
+        except Exception:
+            return None
+
+    def _load_character_image(self):
+        """Pillow: optional white-bg removal + trim, return a Tk PhotoImage."""
+        path = self._character_path()
+        if not path:
+            return None
+        try:
+            from PIL import Image, ImageTk
+            with Image.open(path) as im:
+                img = im.convert("RGBA")
+            if bool(self.config.get("remove_light_bg", True)):
+                img = _remove_light_bg(img)
+            img = _trim(img)
+            # cap size so it sits in the right area without covering cards
+            max_h = max(120, int(self.winfo_height() * 0.92))
+            if img.height > max_h:
+                ratio = max_h / img.height
+                img = img.resize((max(1, int(img.width * ratio)), max_h), Image.LANCZOS)
+            return ImageTk.PhotoImage(img)
+        except Exception:
+            return None
+
     def _schedule_render_background(self, _event=None) -> None:
         # debounce (<Configure> fires many times during startup/resize)
         prev = getattr(self, "_bg_after", None)
@@ -509,6 +634,9 @@ class SlipuzzZapretApp(ctk.CTk):
                 card.refresh()
             except Exception:
                 pass
+        # re-apply native Acrylic + character
+        self._apply_acrylic()
+        self._apply_character()
 
     def _open_telegram(self) -> None:
         url = "https://t.me/slipuzz"
@@ -1147,18 +1275,54 @@ class SlipuzzZapretApp(ctk.CTk):
         self.glass_kind_seg.pack(side="right")
         self._track(self.glass_kind_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent")
 
+        # «Режим фона»
+        mrow = ctk.CTkFrame(lgcard, fg_color="transparent"); mrow.pack(fill="x", padx=16, pady=(4, 8))
+        ctk.CTkLabel(mrow, text="Режим фона", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
+        self.background_mode_seg = ctk.CTkSegmentedButton(
+            mrow, values=["Acrylic + Персонаж", "Чистый Acrylic", "Сплошной"], command=self._on_background_mode,
+            width=300, corner_radius=self._radius())
+        self.background_mode_seg.set(self.config.get("background_mode", "Acrylic + Персонаж"))
+        self.background_mode_seg.pack(side="right")
+        self._track(self.background_mode_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent")
+
+        # «Тема Acrylic»
+        atrow = ctk.CTkFrame(lgcard, fg_color="transparent"); atrow.pack(fill="x", padx=16, pady=(4, 8))
+        ctk.CTkLabel(atrow, text="Тема Acrylic", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
+        self.acrylic_theme_seg = ctk.CTkSegmentedButton(atrow, values=["Тёмная", "Светлая"], command=self._on_acrylic_theme,
+                                                        width=200, corner_radius=self._radius())
+        self.acrylic_theme_seg.set(self.config.get("acrylic_theme", "Тёмная"))
+        self.acrylic_theme_seg.pack(side="right")
+        self._track(self.acrylic_theme_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent")
+
+        # «Прозрачность Acrylic»
+        aorow = ctk.CTkFrame(lgcard, fg_color="transparent"); aorow.pack(fill="x", padx=16, pady=(2, 4))
+        ctk.CTkLabel(aorow, text="Прозрачность Acrylic", font=ctk.CTkFont(size=12)).pack(side="left")
+        self.acrylic_op_val = ctk.CTkLabel(aorow, text=f"{int(float(self.config.get('acrylic_opacity',0.75))*100)}%", font=ctk.CTkFont(size=11))
+        self.acrylic_op_val.pack(side="right")
+        self.acrylic_opacity_slider = ctk.CTkSlider(lgcard, from_=0.0, to=1.0, number_of_steps=100, command=self._on_acrylic_opacity)
+        self.acrylic_opacity_slider.set(float(self.config.get("acrylic_opacity", 0.75)))
+        self.acrylic_opacity_slider.pack(fill="x", padx=16, pady=(0, 8))
+        self._track(self.acrylic_opacity_slider, progress_color="pair", button_color="pair", button_hover_color="pair")
+
         # wallpaper buttons
         wrow = ctk.CTkFrame(lgcard, fg_color="transparent"); wrow.pack(fill="x", padx=16, pady=(0, 8))
         wrow.grid_columnconfigure((0, 1), weight=1)
-        choose_btn = ctk.CTkButton(wrow, text="Выбрать свои обои (.png / .jpg)", height=34, corner_radius=self._radius(),
-                                   command=self._choose_wallpaper, fg_color=("gray80", "gray24"),
+        choose_btn = ctk.CTkButton(wrow, text="Выбрать своего персонажа (.png / .jpg)", height=34, corner_radius=self._radius(),
+                                   command=self._choose_character, fg_color=("gray80", "gray24"),
                                    text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
         choose_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        reset_btn = ctk.CTkButton(wrow, text="Сбросить на стандартные", height=34, corner_radius=self._radius(),
-                                  command=self._reset_wallpaper, fg_color=("gray80", "gray24"),
+        reset_btn = ctk.CTkButton(wrow, text="Сбросить на стандартного", height=34, corner_radius=self._radius(),
+                                  command=self._reset_character, fg_color=("gray80", "gray24"),
                                   text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
         reset_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
         self._track_round(choose_btn); self._track_round(reset_btn)
+        # «Убирать белый фон картинки»
+        self.remove_light_bg_switch = ctk.CTkSwitch(lgcard, text="Убирать белый фон картинки",
+                                                    command=self._on_remove_light_bg, corner_radius=self._radius())
+        if bool(self.config.get("remove_light_bg", True)):
+            self.remove_light_bg_switch.select()
+        self.remove_light_bg_switch.pack(anchor="w", padx=16, pady=(2, 8))
+        self._track(self.remove_light_bg_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
         self.wallpaper_label = ctk.CTkLabel(lgcard, text=self._wallpaper_display(), font=ctk.CTkFont(size=11),
                                             text_color=("gray45", "gray60"), anchor="w")
         self.wallpaper_label.pack(fill="x", padx=16, pady=(0, 6))
@@ -1370,6 +1534,51 @@ class SlipuzzZapretApp(ctk.CTk):
         self.config["wallpaper_path"] = ""
         self._glass.reset_wallpaper(getattr(self, "_default_wallpaper", None))
         self._refresh_glass_view()
+
+    # ---- character + acrylic settings ----
+    def _on_background_mode(self, mode: str) -> None:
+        self.config["background_mode"] = mode
+        self._save_config(); self._apply_acrylic(); self._apply_character()
+
+    def _on_acrylic_theme(self, label: str) -> None:
+        self.config["acrylic_theme"] = label
+        self._save_config(); self._apply_acrylic()
+
+    def _on_acrylic_opacity(self, value: float) -> None:
+        v = max(0.0, min(1.0, float(value)))
+        self.config["acrylic_opacity"] = round(v, 3)
+        try:
+            self.acrylic_op_val.configure(text=f"{int(v*100)}%")
+        except Exception:
+            pass
+        self._save_config(); self._apply_acrylic()
+
+    def _on_remove_light_bg(self) -> None:
+        sw = getattr(self, "remove_light_bg_switch", None)
+        self.config["remove_light_bg"] = bool(sw.get()) if sw is not None else True
+        self._save_config(); self._apply_character()
+
+    def _choose_character(self) -> None:
+        try:
+            from tkinter import filedialog
+            path = filedialog.askopenfilename(
+                title="Выбрать своего персонажа",
+                filetypes=[("Изображения", "*.png *.jpg *.jpeg *.webp *.bmp"), ("Все файлы", "*.*")])
+        except Exception:
+            path = ""
+        if not path:
+            return
+        self.config["wallpaper_path"] = path
+        self.config["character_path"] = path
+        if self._glass.set_wallpaper(path):
+            pass
+        self._save_config(); self._apply_character(); self._render_all_glass()
+
+    def _reset_character(self) -> None:
+        self.config["wallpaper_path"] = ""
+        self.config["character_path"] = ""
+        self._glass.reset_wallpaper(getattr(self, "_default_wallpaper", None))
+        self._save_config(); self._apply_character(); self._render_all_glass()
 
     def _on_accent_change(self, key: str) -> None:
         self.config["accent"] = key
@@ -2112,6 +2321,30 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def _remove_light_bg(img):
+    """Make white / near-white pixels transparent (R>240,G>240,B>240 -> a=0)."""
+    img = img.convert("RGBA")
+    px = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if r > 240 and g > 240 and b > 240:
+                px[x, y] = (r, g, b, 0)
+    return img
+
+
+def _trim(img):
+    """Crop transparent / empty margins around the figure."""
+    try:
+        bbox = img.getbbox()
+        if bbox:
+            return img.crop(bbox)
+    except Exception:
+        pass
+    return img
 
 
 def _clean_domain(line: str) -> str:
