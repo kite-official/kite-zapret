@@ -1,1 +1,1 @@
-"""Kite Zapret UI package."""
+"""Slipuzz Zapret UI package."""

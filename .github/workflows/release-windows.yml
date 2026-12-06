@@ -1,9 +1,9 @@
 name: release-windows
 
-# Kite Zapret v1.0.0 — transparent public Windows release.
+# Slipuzz Zapret v1.0.0 — transparent public Windows release.
 # Triggers on pushing tag v1.0.0 (or v*.*.*) or manual workflow_dispatch.
-# Builds ZapretByKite.exe (PyInstaller, absolute paths),
-# packages a portable KiteZapret-v1.0.0-win64.zip (exe + bin/ + lists/ + general*.bat),
+# Builds ZapretBySlipuzz.exe (PyInstaller, absolute paths),
+# packages a portable SlipuzzZapret-v1.0.0-win64.zip (exe + bin/ + lists/ + general*.bat),
 # generates SHA256SUMS.txt, publishes a latest, non-draft GitHub Release v1.0.0.
 #
 # No secrets required: built-in GITHUB_TOKEN (permissions: contents: write).
@@ -28,7 +28,7 @@ env:
 
 jobs:
   build-windows:
-    name: Build Kite Zapret (Windows)
+    name: Build Slipuzz Zapret (Windows)
     runs-on: windows-latest
 
     steps:
@@ -74,12 +74,12 @@ jobs:
           "png=$png"        >> $env:GITHUB_OUTPUT
           "entry=$entry"    >> $env:GITHUB_OUTPUT
 
-      - name: Build ZapretByKite.exe (PyInstaller onefile, noconsole, uac-admin)
+      - name: Build ZapretBySlipuzz.exe (PyInstaller onefile, noconsole, uac-admin)
         shell: pwsh
         run: |
           python -m PyInstaller `
             --onefile --noconsole --uac-admin `
-            --name ZapretByKite `
+            --name ZapretBySlipuzz `
             --icon "${{ steps.paths.outputs.ico }}" `
             --add-data "${{ steps.paths.outputs.ico }};." `
             --add-data "${{ steps.paths.outputs.png }};." `
@@ -88,6 +88,15 @@ jobs:
             --collect-all darkdetect `
             --collect-all websockets `
             --collect-all resvg_py `
+            --hidden-import tg_engine `
+            --hidden-import tg_ws_proxy `
+            --hidden-import tg_ws_proxy.tg_ws_proxy `
+            --collect-all tg_ws_proxy `
+            --collect-all certifi `
+            --collect-all cryptography `
+            --collect-all httpx `
+            --collect-all httpcore `
+            --hidden-import h2 `
             --hidden-import pystray._win32 `
             --hidden-import PIL `
             --hidden-import PIL._tkinter_finder `
@@ -101,19 +110,19 @@ jobs:
       - name: Locate built exe
         shell: pwsh
         run: |
-          $exe = Join-Path "${{ steps.paths.outputs.dist }}" 'ZapretByKite.exe'
-          if (-not (Test-Path $exe)) { throw "ZapretByKite.exe not found at $exe" }
-          Copy-Item $exe "${{ steps.paths.outputs.root }}\ZapretByKite.exe" -Force
+          $exe = Join-Path "${{ steps.paths.outputs.dist }}" 'ZapretBySlipuzz.exe'
+          if (-not (Test-Path $exe)) { throw "ZapretBySlipuzz.exe not found at $exe" }
+          Copy-Item $exe "${{ steps.paths.outputs.root }}\ZapretBySlipuzz.exe" -Force
 
-      - name: Package portable KiteZapret-v1.0.0-win64.zip
+      - name: Package portable SlipuzzZapret-v1.0.0-win64.zip
         shell: pwsh
         run: |
           $root = "${{ steps.paths.outputs.root }}"
-          $stage = Join-Path $env:RUNNER_TEMP 'kitezapret-stage'
+          $stage = Join-Path $env:RUNNER_TEMP 'slipuzzzapret-stage'
           if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           # exe at top level
-          Copy-Item (Join-Path $root 'ZapretByKite.exe') (Join-Path $stage 'ZapretByKite.exe') -Force
+          Copy-Item (Join-Path $root 'ZapretBySlipuzz.exe') (Join-Path $stage 'ZapretBySlipuzz.exe') -Force
           # bin/ (engine + WinDivert + fakes)
           if (Test-Path (Join-Path $root 'bin')) { Copy-Item (Join-Path $root 'bin') (Join-Path $stage 'bin') -Recurse -Force }
           # lists/
@@ -123,7 +132,7 @@ jobs:
           # clean state inside package
           Get-ChildItem -Path $stage -Recurse -Include '*.backup','desktop.ini','gui-config.json' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
           # zip
-          $zip = Join-Path $root 'KiteZapret-v1.0.0-win64.zip'
+          $zip = Join-Path $root 'SlipuzzZapret-v1.0.0-win64.zip'
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
           Write-Host "Packaged $zip"
@@ -133,8 +142,8 @@ jobs:
         run: |
           $root = "${{ steps.paths.outputs.root }}"
           $files = @(
-            (Join-Path $root 'ZapretByKite.exe'),
-            (Join-Path $root 'KiteZapret-v1.0.0-win64.zip')
+            (Join-Path $root 'ZapretBySlipuzz.exe'),
+            (Join-Path $root 'SlipuzzZapret-v1.0.0-win64.zip')
           ) | Where-Object { Test-Path $_ }
           $lines = foreach ($f in $files) {
             $hash = (Get-FileHash -Algorithm SHA256 -Path $f).Hash.ToLower()
@@ -146,10 +155,10 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: KiteZapret-v1.0.0-win64
+          name: SlipuzzZapret-v1.0.0-win64
           path: |
-            ZapretByKite.exe
-            KiteZapret-v1.0.0-win64.zip
+            ZapretBySlipuzz.exe
+            SlipuzzZapret-v1.0.0-win64.zip
             SHA256SUMS.txt
           if-no-files-found: error
 
@@ -157,14 +166,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name || 'v1.0.0' }}
-          name: "Kite Zapret v1.0.0"
+          name: "Slipuzz Zapret v1.0.0"
           draft: false
           prerelease: false
           make_latest: true
           generate_release_notes: true
           files: |
-            ZapretByKite.exe
-            KiteZapret-v1.0.0-win64.zip
+            ZapretBySlipuzz.exe
+            SlipuzzZapret-v1.0.0-win64.zip
             SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

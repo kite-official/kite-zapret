@@ -1,5 +1,5 @@
 """
-core.py — backend logic for the Kite Zapret launcher.
+core.py — backend logic for the Slipuzz Zapret launcher.
 
 Faithful re-implementation (in Python) of the logic from the original
 zapret Windows build (v1.10.3):
@@ -1132,7 +1132,7 @@ import time  # noqa
 
 
 # ===========================================================================
-# Kite Zapret v2.0 — built-in local SOCKS5 proxy for Telegram (asyncio, no deps)
+# Slipuzz Zapret v2.0 — built-in local SOCKS5 proxy for Telegram (asyncio, no deps)
 # ===========================================================================
 
 import asyncio
@@ -1553,19 +1553,19 @@ class TgProxy:
 
 
 # ===========================================================================
-# Kite Zapret v2.0 — core update from GitHub (Flowseal/zapret-discord-youtube)
+# Slipuzz Zapret v2.0 — core update from GitHub (Flowseal/zapret-discord-youtube)
 # ===========================================================================
 
 GITHUB_REPO = "Flowseal/zapret-discord-youtube"
 GITHUB_API_LATEST = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 CORE_VERSION = LOCAL_VERSION
 
-_PRESERVE_EXACT = {"gui-config.json", "zapretbykite.exe", "zapretgui.exe"}
+_PRESERVE_EXACT = {"gui-config.json", "zapretbyslipuzz.exe", "zapretgui.exe"}
 _PRESERVE_SUFFIX = "-user.txt"
 
 
 def _http_get(url, timeout=15.0, headers=None):
-    h = {"User-Agent": "KiteZapret/2.0", "Accept": "application/vnd.github+json"}
+    h = {"User-Agent": "SlipuzzZapret/2.0", "Accept": "application/vnd.github+json"}
     if headers:
         h.update(headers)
     req = urllib.request.Request(url, headers=h)
@@ -1665,7 +1665,7 @@ def apply_core_update(root, download_url, *, log=None, confirm_major=False,
                                  % latest_version)
             return result
 
-    tmp = Path(os.environ.get("TEMP") or os.environ.get("TMP") or ".") / "kitezapret_update"
+    tmp = Path(os.environ.get("TEMP") or os.environ.get("TMP") or ".") / "slipuzzzapret_update"
     try:
         if tmp.exists():
             shutil.rmtree(tmp, ignore_errors=True)
@@ -1720,7 +1720,7 @@ def apply_core_update(root, download_url, *, log=None, confirm_major=False,
 
 
 # ---------------------------------------------------------------------------
-# Kite Zapret v2.0 — domain list cleaning / sorting (used by the lists editor)
+# Slipuzz Zapret v2.0 — domain list cleaning / sorting (used by the lists editor)
 # ---------------------------------------------------------------------------
 
 def _clean_domain_token(line: str) -> str:
@@ -1770,7 +1770,7 @@ def clean_sort_domains(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Kite Zapret v2.0 — Telegram DPI-bypass helpers (tg-ws-proxy + TCP fragmentation)
+# Slipuzz Zapret v2.0 — Telegram DPI-bypass helpers (tg-ws-proxy + TCP fragmentation)
 # ---------------------------------------------------------------------------
 
 KWS_HOSTS = [
@@ -1933,19 +1933,19 @@ def _inject_quic_reset(argv, bin_dir, lists_dir) -> list:
     return list(argv) + group
 
 # ===========================================================================
-# Kite Zapret v1.1.0
+# Slipuzz Zapret v1.1.0
 # ---------------------------------------------------------------------------
 #  - full Windows autostart via Task Scheduler (no runtime UAC prompts)
-#  - %APPDATA%\\KiteZapret user-data store + auto-backup + safe migration
+#  - %APPDATA%\\SlipuzzZapret user-data store + auto-backup + safe migration
 #  - export/import profile + lists (.zip)
-#  - self-update from kite-official/kite-zapret, preserving user data
+#  - self-update from slipuzz/slipuzz-zapret, preserving user data
 #  - watchdog auto-restart of winws.exe
 #  - routing modes + DNS cache flush
 # ===========================================================================
 
-AUTOSTART_TASK_NAME = "KiteZapretAutostart"
-APPDATA_DIR_NAME = "KiteZapret"
-SELF_UPDATE_REPO = "kite-official/kite-zapret"
+AUTOSTART_TASK_NAME = "SlipuzzZapretAutostart"
+APPDATA_DIR_NAME = "SlipuzzZapret"
+SELF_UPDATE_REPO = "slipuzz/slipuzz-zapret"
 SELF_UPDATE_API = f"https://api.github.com/repos/{SELF_UPDATE_REPO}/releases/latest"
 
 # user data file patterns preserved across updates / migration
@@ -1954,7 +1954,7 @@ USER_DATA_FILES = ["gui-config.json"]
 
 
 def appdata_dir() -> Path:
-    """%APPDATA%\\KiteZapret (created)."""
+    """%APPDATA%\\SlipuzzZapret (created)."""
     base = os.environ.get("APPDATA") or os.environ.get("LOCALAPPDATA") or str(Path.home())
     d = Path(base) / APPDATA_DIR_NAME
     d.mkdir(parents=True, exist_ok=True)
@@ -2030,7 +2030,7 @@ def autostart_task_exists(task_name: str = AUTOSTART_TASK_NAME) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# %APPDATA%\\KiteZapret user-data migration + backup
+# %APPDATA%\\SlipuzzZapret user-data migration + backup
 # ---------------------------------------------------------------------------
 
 def _is_user_data(rel: str) -> bool:
@@ -2063,7 +2063,7 @@ def _copy_tree_preserving(src: Path, dst: Path) -> int:
 
 def sync_user_data_to_appdata(root: Path, log: Optional[Callable[[str], None]] = None) -> None:
     """Mirror user data (gui-config.json + lists/*-user.txt + user profiles) to
-    %APPDATA%\\KiteZapret and keep a backup copy. Local app files remain for
+    %APPDATA%\\SlipuzzZapret and keep a backup copy. Local app files remain for
     winws.exe; appdata is the durable, version-independent store."""
     root = Path(root)
     ad = appdata_dir()
@@ -2107,7 +2107,7 @@ def sync_user_data_to_appdata(root: Path, log: Optional[Callable[[str], None]] =
 
 def restore_user_data_from_appdata(root: Path, log: Optional[Callable[[str], None]] = None) -> bool:
     """On startup with a NEW exe / empty local config, pick up user data from
-    %APPDATA%\\KiteZapret. Returns True if anything was restored."""
+    %APPDATA%\\SlipuzzZapret. Returns True if anything was restored."""
     root = Path(root)
     ad = appdata_dir()
     restored = False
@@ -2153,7 +2153,7 @@ def restore_user_data_from_appdata(root: Path, log: Optional[Callable[[str], Non
 
 
 def backup_user_data(root: Path, log: Optional[Callable[[str], None]] = None) -> int:
-    """Auto-backup user data into %APPDATA%\\KiteZapret\backup\snapshot-<ts>."""
+    """Auto-backup user data into %APPDATA%\\SlipuzzZapret\\backup\\snapshot-<ts>."""
     root = Path(root)
     ts = time.strftime("%Y%m%d-%H%M%S")
     snap = appdata_backup_dir() / f"snapshot-{ts}"
@@ -2241,11 +2241,11 @@ def import_profile_zip(root: Path, zip_path: Path, log: Optional[Callable[[str],
 
 
 # ---------------------------------------------------------------------------
-# Self-update from kite-official/kite-zapret (preserve user data + restart)
+# Self-update from slipuzz/slipuzz-zapret (preserve user data + restart)
 # ---------------------------------------------------------------------------
 
 def check_self_update(current_version: Optional[str] = None, timeout=15.0) -> dict:
-    """Check kite-official/kite-zapret latest release."""
+    """Check slipuzz/slipuzz-zapret latest release."""
     cur = current_version or "1.1.0"
     result = {"ok": False, "current_version": cur, "latest_version": None, "tag": None,
               "update_available": False, "download_url": None, "asset_name": None,
@@ -2263,7 +2263,7 @@ def check_self_update(current_version: Optional[str] = None, timeout=15.0) -> di
     assets = data.get("assets") or []
     zips = [a for a in assets if str(a.get("name", "")).lower().endswith(".zip")]
     # prefer portable app package
-    app_zip = [a for a in zips if "win64" in str(a.get("name", "")).lower() or "kitezapret" in str(a.get("name", "")).lower()]
+    app_zip = [a for a in zips if "win64" in str(a.get("name", "")).lower() or "slipuzzzapret" in str(a.get("name", "")).lower()]
     chosen = (app_zip or zips)
     if chosen:
         result["download_url"] = chosen[0].get("browser_download_url"); result["asset_name"] = chosen[0].get("name")
@@ -2277,7 +2277,7 @@ def check_self_update(current_version: Optional[str] = None, timeout=15.0) -> di
 
 def _snapshot_user_data(root: Path) -> Path:
     """Snapshot user data to a temp dir for restoration after update."""
-    snap = Path(os.environ.get("TEMP") or ".") / "kitezapret_userdata_snap"
+    snap = Path(os.environ.get("TEMP") or ".") / "slipuzzzapret_userdata_snap"
     if snap.exists():
         shutil.rmtree(snap, ignore_errors=True)
     snap.mkdir(parents=True, exist_ok=True)
@@ -2327,7 +2327,7 @@ def apply_self_update(root: Path, download_url: str, *, log=None,
         result["message"] = "Нет ссылки на скачивание."; return result
 
     snap = _snapshot_user_data(root)
-    tmp = Path(os.environ.get("TEMP") or ".") / "kitezapret_selfupdate"
+    tmp = Path(os.environ.get("TEMP") or ".") / "slipuzzzapret_selfupdate"
     try:
         if tmp.exists():
             shutil.rmtree(tmp, ignore_errors=True)
@@ -2348,10 +2348,10 @@ def apply_self_update(root: Path, download_url: str, *, log=None,
         # find exe in package
         exe_src = None
         for p in src_root.rglob("*.exe"):
-            if p.name.lower() in ("zapretbykite.exe", "kitezapret.exe"):
+            if p.name.lower() in ("zapretbyslipuzz.exe", "slipuzzzapret.exe"):
                 exe_src = p; break
         if exe_src is None:
-            exes = [p for p in src_root.rglob("ZapretByKite.exe")]
+            exes = [p for p in src_root.rglob("ZapretBySlipuzz.exe")]
             exe_src = exes[0] if exes else None
 
         # copy app payload but NEVER clobber user data

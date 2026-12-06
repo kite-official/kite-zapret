@@ -1,4 +1,4 @@
-"""Generate app.ico + folder-icons/*.ico (Kite Zapret v2.0 styling)."""
+"""Generate app.ico + folder-icons/*.ico (Slipuzz Zapret v2.0 styling)."""
 import sys
 from pathlib import Path
 

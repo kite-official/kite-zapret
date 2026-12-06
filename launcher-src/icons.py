@@ -1,9 +1,9 @@
 """
-icons.py — crisp minimalist vector icons for Kite Zapret (v2.0).
+icons.py — crisp minimalist vector icons for Slipuzz Zapret (v2.0).
 
 Everything is drawn with Pillow at 4x supersampling and downsampled with
 LANCZOS for smooth anti-aliased edges. No external asset files required.
-Brand mark: a minimalist air kite (воздушный змей).
+Brand mark: a minimalist air slipuzz (воздушный змей).
 """
 
 from __future__ import annotations
@@ -145,8 +145,8 @@ def _draw(name: str, size: int, color: Color) -> Image.Image:
         # telegram paper-plane
         poly([(u * 0.12, u * 0.5), (u * 0.88, u * 0.14), (u * 0.62, u * 0.86), (u * 0.5, u * 0.58)], fill=color)
         L([(u * 0.5, u * 0.58), (u * 0.88, u * 0.14), (u * 0.3, u * 0.5)], width=max(1, int(w * 0.7)))
-    elif name == "kite":
-        _draw_kite(d, s, color)
+    elif name == "slipuzz":
+        _draw_slipuzz(d, s, color)
     elif name == "update":
         d.arc([u * 0.18 * scale, u * 0.18 * scale, u * 0.82 * scale, u * 0.82 * scale], start=20, end=300, fill=color, width=int(w))
         poly([(u * 0.82, u * 0.30), (u * 0.86, u * 0.12), (u * 0.68, u * 0.18)], fill=color)
@@ -156,11 +156,11 @@ def _draw(name: str, size: int, color: Color) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
-def _draw_kite(d: ImageDraw.ImageDraw, s: int, color: Color) -> None:
-    """Minimalist air kite drawn into a `s`×`s` supersampled canvas."""
+def _draw_slipuzz(d: ImageDraw.ImageDraw, s: int, color: Color) -> None:
+    """Minimalist air slipuzz drawn into a `s`×`s` supersampled canvas."""
     scale = SUPERSAMPLE
     w = max(2, int(1.5 * scale))
-    # kite body (diamond)
+    # slipuzz body (diamond)
     cx = s * 0.5
     top = s * 0.10; mid = s * 0.46; bot = s * 0.74
     left = s * 0.18; right = s * 0.82
@@ -188,13 +188,13 @@ def make_ctk_image(name: str, size: int, light_color: str, dark_color: str):
 
 
 # ---------------------------------------------------------------------------
-# app icon (kite) + tray icon
+# app icon (slipuzz) + tray icon
 # ---------------------------------------------------------------------------
 
-def _kite_mark(s: int, color: Color, scale: int = SUPERSAMPLE) -> Image.Image:
+def _slipuzz_mark(s: int, color: Color, scale: int = SUPERSAMPLE) -> Image.Image:
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    _draw_kite(d, s, color)
+    _draw_slipuzz(d, s, color)
     return img
 
 
@@ -218,8 +218,8 @@ def _gradient_squircle(s: int, top_hex: str, bottom_hex: str, radius_frac: float
     return out
 
 
-def _draw_kite_3d(s: int, inset: float = 0.20) -> Image.Image:
-    """Volumetric white kite silhouette with facets + soft drop shadow."""
+def _draw_slipuzz_3d(s: int, inset: float = 0.20) -> Image.Image:
+    """Volumetric white slipuzz silhouette with facets + soft drop shadow."""
     layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     cx = s * 0.5
@@ -257,7 +257,7 @@ def make_app_icon_image(size: int, accent_hex: str | None = None,
         img = _gradient_squircle(s, accent_hex, accent_hex)
     else:
         img = _gradient_squircle(s, top_hex, bottom_hex)
-    img.alpha_composite(_draw_kite_3d(s))
+    img.alpha_composite(_draw_slipuzz_3d(s))
     return img.resize((size, size), RES.LANCZOS)
 
 
@@ -278,15 +278,15 @@ def make_app_icon_ico(size: int, accent_hex: str, path: str,
 
 
 def make_tray_image(running: bool, accent_hex: str, size: int = 64) -> Image.Image:
-    """System-tray icon: accent rounded square + white kite + green/gray status dot."""
+    """System-tray icon: accent rounded square + white slipuzz + green/gray status dot."""
     scale = SUPERSAMPLE
     s = size * scale
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     base = _hex_to_rgba(accent_hex if running else "#8E8E93")
     d.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.22), fill=base)
-    kite = _kite_mark(s, (255, 255, 255, 255)).resize((int(s * 0.72), int(s * 0.72)), Image.LANCZOS)
-    img.alpha_composite(kite, (int(s * 0.14), int(s * 0.12)))
+    slipuzz = _slipuzz_mark(s, (255, 255, 255, 255)).resize((int(s * 0.72), int(s * 0.72)), Image.LANCZOS)
+    img.alpha_composite(slipuzz, (int(s * 0.14), int(s * 0.12)))
     dot = (52, 199, 89, 255) if running else (142, 142, 147, 255)
     r = int(s * 0.15); cx = cy = s - r - int(s * 0.05)
     d.ellipse([cx - r - int(s * 0.03), cy - r - int(s * 0.03), cx + r + int(s * 0.03), cy + r + int(s * 0.03)], fill=(255, 255, 255, 255))
@@ -351,7 +351,7 @@ def make_folder_icon(kind: str, size: int, scale: int = SUPERSAMPLE) -> Image.Im
     RES = getattr(Image, "Resampling", Image)
     s = size * scale
     presets = {
-        "main":   ("#0066FF", "#00C6FF", "kite"),
+        "main":   ("#0066FF", "#00C6FF", "slipuzz"),
         "engine": ("#3A3A3C", "#636366", "chip"),
         "lists":  ("#34C759", "#30D158", "lists"),
         "src":    ("#AF52DE", "#BF5AF2", "code"),
@@ -362,8 +362,8 @@ def make_folder_icon(kind: str, size: int, scale: int = SUPERSAMPLE) -> Image.Im
     layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     color = (255, 255, 255, 255)
-    if glyph == "kite":
-        k = _draw_kite_3d(int(s * 0.72)).resize((int(s * 0.72), int(s * 0.72)), RES.LANCZOS)
+    if glyph == "slipuzz":
+        k = _draw_slipuzz_3d(int(s * 0.72)).resize((int(s * 0.72), int(s * 0.72)), RES.LANCZOS)
         img.alpha_composite(k, (int(s * 0.14), int(s * 0.12)))
     elif glyph == "chip":
         _draw_chip(d, s, color); img.alpha_composite(layer)

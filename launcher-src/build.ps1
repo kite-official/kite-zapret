@@ -1,5 +1,7 @@
-﻿# build.ps1 - Kite Zapret v1.0.0
-# Compile Kite Zapret into a single standalone ZapretByKite.exe.
+﻿# build.ps1 - Slipuzz Zapret
+# Compile Slipuzz Zapret into a single standalone ZapretBySlipuzz.exe.
+# Bundles launcher-src\tg_engine.py + launcher-src\tg_ws_proxy (Flowseal/tg-ws-proxy v1.12.0)
+# and their runtime deps (websockets / cryptography / httpx / h2 / certifi).
 # Python 3.12 + PyInstaller (--onefile --noconsole --uac-admin).
 # All artifacts stay inside launcher-src\ ; final exe copied to project root.
 #
@@ -26,7 +28,7 @@ New-Item -ItemType Directory -Force -Path $WORK | Out-Null
 New-Item -ItemType Directory -Force -Path $DIST | Out-Null
 New-Item -ItemType Directory -Force -Path $BUILDTMP | Out-Null
 
-# 1) regenerate kite app icon + Windows folder icons FIRST
+# 1) regenerate slipuzz app icon + Windows folder icons FIRST
 & $PY @PYV (Join-Path $SRC "gen_icons.py")
 
 # 2) absolute paths (Resolve-Path) for every PyInstaller location flag
@@ -42,7 +44,7 @@ $args = @(
     "--onefile",
     "--noconsole",
     "--uac-admin",
-    "--name", "ZapretByKite",
+    "--name", "ZapretBySlipuzz",
     "--icon", $ICO_ABS,
     "--add-data", ($ICO_ABS + ";."),
     "--add-data", ($PNG_ABS + ";."),
@@ -51,6 +53,16 @@ $args = @(
     "--collect-all", "darkdetect",
     "--collect-all", "websockets",
     "--collect-all", "resvg_py",
+    # embedded Flowseal/tg-ws-proxy v1.12.0 engine (tg_engine.py + bundled tg_ws_proxy package)
+    "--hidden-import", "tg_engine",
+    "--hidden-import", "tg_ws_proxy",
+    "--hidden-import", "tg_ws_proxy.tg_ws_proxy",
+    "--collect-all", "tg_ws_proxy",
+    "--collect-all", "certifi",
+    "--collect-all", "cryptography",
+    "--collect-all", "httpx",
+    "--collect-all", "httpcore",
+    "--hidden-import", "h2",
     "--hidden-import", "pystray._win32",
     "--hidden-import", "PIL",
     "--hidden-import", "PIL._tkinter_finder",
@@ -65,20 +77,25 @@ $args = @(
 Write-Host "Running PyInstaller..."
 & $PY @PYV @args
 
-$exe = Join-Path $DIST_ABS "ZapretByKite.exe"
+$exe = Join-Path $DIST_ABS "ZapretBySlipuzz.exe"
 if (-not (Test-Path $exe)) {
     throw "Build failed: $exe not found"
 }
 
 # copy final exe to project root
-$target = Join-Path $ROOT "ZapretByKite.exe"
+$target = Join-Path $ROOT "ZapretBySlipuzz.exe"
+# stop any running instance so the target is not locked, then replace it
+try { taskkill /IM ZapretBySlipuzz.exe /F 2>$null | Out-Null } catch {}
+try { if (Test-Path $target) { Remove-Item -Force $target -ErrorAction SilentlyContinue } } catch {}
 Copy-Item -Force $exe $target
 
 # remove old ZapretGUI.exe
 $old = Join-Path $ROOT "ZapretGUI.exe"
 if (Test-Path $old) { try { taskkill /IM ZapretGUI.exe /F 2>$null | Out-Null } catch {}; try { Remove-Item -Force $old -ErrorAction SilentlyContinue } catch {} }
 
-# Kite Zapret v1.0.0: service.bat is not required; remove it.
+# legacy pre-rebrand exe artifacts are gitignored; nothing to clean here.
+
+# Slipuzz Zapret v1.0.0: service.bat is not required; remove it.
 $svc = Join-Path $ROOT "service.bat"
 if (Test-Path $svc) { Remove-Item -Force $svc -ErrorAction SilentlyContinue }
 

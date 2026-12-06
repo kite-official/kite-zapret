@@ -1,16 +1,17 @@
 """
-app.py — Kite Zapret v1.1.0: modern, lightweight Windows desktop launcher.
+app.py — Slipuzz Zapret v1.1.0: modern, lightweight Windows desktop launcher.
 
-Rebranded from ZapretGUI v1 (now Kite Zapret). customtkinter, Apple-minimalism / Fluent UI.
-Final artifact: ZapretByKite.exe.
+Rebranded from ZapretGUI v1 (now Slipuzz Zapret). customtkinter, Apple-minimalism / Fluent UI.
+Final artifact: ZapretBySlipuzz.exe.
 
 Features v1.1.0:
-  - rebranding (Kite Zapret / Zapret By Kite · v1.1.0)
+  - rebranding (Slipuzz Zapret / Zapret By Slipuzz · v1.1.0)
   - contrast-aware text on accent buttons (#0B0F17 on light/bright accents)
-  - built-in local SOCKS5 proxy for Telegram (127.0.0.1:1080, asyncio, no deps)
+  - built-in local Telegram proxy on 127.0.0.1:1080
+    (embedded Flowseal/tg-ws-proxy v1.12.0 engine, `tg_engine.py`, MTProto-over-WSS, no external servers)
   - core update from GitHub (Flowseal/zapret-discord-youtube)
   - theme presets, 6 accents, corner radius (6/12/18), saved to gui-config.json
-  - minimalist kite branding (app icon + tray)
+  - minimalist slipuzz branding (app icon + tray)
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 import core  # noqa: E402
+import tg_engine  # noqa: E402
 from ui.icons import make_ctk_icon, make_ctk_image as svg_ctk_image  # noqa: E402
 from icons import (  # noqa: E402
     ACCENTS, ACCENT_LABELS, BRIGHT_ACCENTS, DARK_ON_ACCENT, WHITE_ON_ACCENT,
@@ -39,9 +41,9 @@ from icons import (  # noqa: E402
 )
 from tray import TrayIcon  # noqa: E402
 
-APP_NAME = "Kite Zapret"
-APP_TITLE = "Kite Zapret"
-APP_SUBTITLE = "Zapret By Kite · v1.1.0"
+APP_NAME = "Slipuzz Zapret"
+APP_TITLE = "Slipuzz Zapret"
+APP_SUBTITLE = "Zapret By Slipuzz · v1.1.0"
 APP_VERSION = "1.1.0"
 CORE_VERSION = core.CORE_VERSION
 
@@ -170,7 +172,7 @@ def _test_https(urls, timeout: float = 4.0) -> int:
     ok = 0
     for url in urls:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 KiteZapret"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SlipuzzZapret"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 if 200 <= getattr(resp, "status", 200) < 500:
                     ok += 1
@@ -187,15 +189,15 @@ def _format_log_line(msg: str) -> str:
 # Application
 # ===========================================================================
 
-class KiteZapretApp(ctk.CTk):
+class SlipuzzZapretApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
         self.core = core.ZapretCore(log=self._log_from_any_thread)
         self.config_path = self.core.root / "gui-config.json"
         # --minimized: start hidden in system tray (no window flash)
-        self._minimized = ("--minimized" in sys.argv) or os.environ.get("KITEZAPRET_MINIMIZED", "").lower() in ("1", "true")
-        # %APPDATA%\KiteZapret durable user store + safe migration
+        self._minimized = ("--minimized" in sys.argv) or os.environ.get("SLIPPUZZZAPRET_MINIMIZED", "").lower() in ("1", "true")
+        # %APPDATA%\SlipuzzZapret durable user store + safe migration
         try:
             core.restore_user_data_from_appdata(self.core.root, self._log_from_any_thread)
         except Exception:
@@ -234,9 +236,9 @@ class KiteZapretApp(ctk.CTk):
         self._log_visible = True
         self._accent_buttons: dict[str, ctk.CTkButton] = {}
 
-        # TG proxy
-        self.tg_proxy = core.TgProxy(host="127.0.0.1", port=int(self.config.get("tg_proxy_port", 1080)),
-                                     log=self._log_from_any_thread)
+        # TG proxy — embedded Flowseal/tg-ws-proxy v1.12.0 engine (tg_engine.py)
+        self.tg_proxy = tg_engine.make_engine(host="127.0.0.1", port=int(self.config.get("tg_proxy_port", 1080)),
+                                              log=self._log_from_any_thread)
 
         self.core.quic_reset = bool(self.config.get("quic_reset", True))
         self.core.ensure_user_lists()
@@ -315,7 +317,7 @@ class KiteZapretApp(ctk.CTk):
             self.config_path.write_text(json.dumps(self.config, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception:
             pass
-        # durable mirror + auto-backup in %APPDATA%\KiteZapret
+        # durable mirror + auto-backup in %APPDATA%\SlipuzzZapret
         try:
             core.sync_user_data_to_appdata(self.core.root)
             core.backup_user_data(self.core.root)
@@ -502,7 +504,7 @@ class KiteZapretApp(ctk.CTk):
         self.nav.grid_propagate(False)
         self.nav.grid_rowconfigure(99, weight=1)
 
-        logo = ctk.CTkLabel(self.nav, text="  Kite Zapret", font=ctk.CTkFont(size=19, weight="bold"), anchor="w")
+        logo = ctk.CTkLabel(self.nav, text="  Slipuzz Zapret", font=ctk.CTkFont(size=19, weight="bold"), anchor="w")
         logo.grid(row=0, column=0, sticky="ew", padx=16, pady=(20, 2))
         ver = ctk.CTkLabel(self.nav, text=f"  {APP_SUBTITLE}", font=ctk.CTkFont(size=10),
                            text_color=("gray45", "gray60"), anchor="w")
@@ -1021,12 +1023,12 @@ class KiteZapretApp(ctk.CTk):
         self._track_round(self.tg_port_entry)
         self._tg_autostart_switch = self._make_switch(
             tcard, "Запускать TG-прокси автоматически вместе с Zapret",
-            "Поднимать SOCKS5 127.0.0.1 при старте лаунчера",
+            "Поднимать TG-прокси (tg-ws-proxy) 127.0.0.1 при старте лаунчера",
             bool(self.config.get("tg_proxy_autostart", False)), self._on_tg_autostart_toggle)
 
         # ---- Windows autostart (Task Scheduler, no runtime UAC) + auto-activate ----
         self.sw_app_autostart = self._make_switch(
-            tcard, "Запускать Kite Zapret вместе с Windows (свёрнутым в трей)",
+            tcard, "Запускать Slipuzz Zapret вместе с Windows (свёрнутым в трей)",
             "Планировщик задач: /sc onlogon /rl highest, --minimized; без запроса UAC при старте",
             bool(self.config.get("app_autostart", False)), self._on_app_autostart_toggle)
         self.sw_auto_activate = self._make_switch(
@@ -1036,7 +1038,7 @@ class KiteZapretApp(ctk.CTk):
 
         # ---- core update card (v1.1.0) ----
         ucard = self._card(s); ucard.pack(fill="x", padx=24, pady=8)
-        ctk.CTkLabel(ucard, text="Обновление Kite Zapret", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w", padx=16, pady=(12, 4))
+        ctk.CTkLabel(ucard, text="Обновление Slipuzz Zapret", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w", padx=16, pady=(12, 4))
         urow = ctk.CTkFrame(ucard, fg_color="transparent"); urow.pack(fill="x", padx=16, pady=(0, 8))
         self.core_version_label = ctk.CTkLabel(urow, text=f"Текущая версия: v{CORE_VERSION}", font=ctk.CTkFont(size=12), anchor="w")
         self.core_version_label.pack(side="left")
@@ -1157,7 +1159,7 @@ class KiteZapretApp(ctk.CTk):
         self.config["app_autostart"] = enabled; self._save_config()
         def work():
             ok = core.set_autostart_task(enabled, log=self._log)
-            self._log("Автозапуск Kite Zapret (свёрнутым в трей) " + ("включён" if enabled and ok else "выключен"))
+            self._log("Автозапуск Slipuzz Zapret (свёрнутым в трей) " + ("включён" if enabled and ok else "выключен"))
         threading.Thread(target=work, daemon=True).start()
 
     def _on_auto_activate_toggle(self) -> None:
@@ -1193,17 +1195,24 @@ class KiteZapretApp(ctk.CTk):
             pass
 
     def _connect_telegram(self) -> None:
-        # ensure proxy is running
-        if not self.tg_proxy.is_running:
-            self._start_tg_proxy_async()
-            time.sleep(0.3)
+        """Включить встроенный TG-прокси (tg-ws-proxy) и открыть Telegram с готовой ссылкой."""
+        self._on_tg_port_change()  # подхватить актуальный порт из поля настроек
         port = int(self.config.get("tg_proxy_port", 1080))
-        url = f"tg://socks?server=127.0.0.1&port={port}"
-        try:
-            os.startfile(url)  # noqa: S606
-            self._log(f"Открыто {url}")
-        except Exception as e:
-            self._log(f"Не удалось открыть Telegram: {e}")
+        def work():
+            try:
+                # ensure proxy is running (tg-ws-proxy MTProto engine)
+                if not self.tg_proxy.is_running:
+                    ok = self.tg_proxy.start(port=port)
+                    self.after(0, self._refresh_tg_status)
+                    if not ok:
+                        self._log("TG-прокси не запустился, подключение Telegram отменено")
+                        return
+                url = self.tg_proxy.telegram_link()
+                os.startfile(url)  # noqa: S606
+                self._log(f"Открыто {url}")
+            except Exception as e:
+                self._log(f"Не удалось открыть Telegram: {e}")
+        threading.Thread(target=work, daemon=True).start()
 
     # ==================================================================
     # CORE UPDATE (v1.1.0)
@@ -1219,8 +1228,8 @@ class KiteZapretApp(ctk.CTk):
         threading.Thread(target=work, daemon=True).start()
 
     def _check_self_update(self) -> None:
-        """«Проверить обновления на GitHub» -> kite-official/kite-zapret + «Скачать и обновить автоматически»."""
-        self.update_status.configure(text="Проверка обновлений Kite Zapret…")
+        """«Проверить обновления на GitHub» -> slipuzz/slipuzz-zapret + «Скачать и обновить автоматически»."""
+        self.update_status.configure(text="Проверка обновлений Slipuzz Zapret…")
         self.check_update_btn.configure(state="disabled")
 
         def work():
@@ -1277,6 +1286,10 @@ class KiteZapretApp(ctk.CTk):
             pass
         try:
             self.tray.stop()
+        except Exception:
+            pass
+        try:
+            self.tg_proxy.stop()
         except Exception:
             pass
         # relaunch new exe (no window flash), then exit current process
@@ -1777,7 +1790,7 @@ class KiteZapretApp(ctk.CTk):
 
 
 def main() -> None:
-    app = KiteZapretApp()
+    app = SlipuzzZapretApp()
     app.mainloop()
 
 

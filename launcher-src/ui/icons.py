@@ -1,5 +1,5 @@
 """
-ui/icons.py — Kite Zapret v1.0.0 custom vector SVG icons (no text emoji).
+ui/icons.py — Slipuzz Zapret v1.0.0 custom vector SVG icons (no text emoji).
 
 Crisp SVG sources rasterized with `resvg-py` (native, no cairo), rendered at
 4x supersampling + LANCZOS for smooth anti-aliasing, wrapped as customtkinter
@@ -7,7 +7,7 @@ Crisp SVG sources rasterized with `resvg-py` (native, no cairo), rendered at
 recolor for light/dark themes and accent contrast.
 
 Icon set: shield, bolt, lists, settings, search, tray, check/connectivity,
-update, power, restart, magic(auto), telegram, kite, filters, diagnostics,
+update, power, restart, magic(auto), telegram, slipuzz, filters, diagnostics,
 save, clear, plus, external, check, warn, dns, ...
 """
 
@@ -43,7 +43,7 @@ SVG_ICONS = {
     "restart": f'<svg {_S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9"/><path d="M3 4v5h5"/></svg>',
     "magic": f'<svg {_S} fill="currentColor"><path d="M11 3l1.6 4.4L17 9l-4.4 1.6L11 15l-1.6-4.4L5 9l4.4-1.6L11 3z"/><path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9L18 14z"/><path d="M6 15l.7 1.8L8.5 17.5l-1.8.7L6 20l-.7-1.8L3.5 17.5l1.8-.7L6 15z"/></svg>',
     "telegram": f'<svg {_S} fill="currentColor"><path d="M21.5 4.5L2.8 11.4c-.9.4-.9 1.6.1 1.9l4.6 1.4 1.8 5.6c.3.9 1.4 1.1 2 .4l2.6-2.6 4.7 3.4c.8.6 2 .2 2.2-.8l2.4-14.4c.2-.9-.7-1.6-1.7-1.2zM9.3 14.9l8.4-5.9-6.6 7.3-.3 3-1.5-4.4z"/></svg>',
-    "kite": f'<svg {_S} fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 8-7 5-7-5 7-8z"/><path d="M12 3v13M5 11h14"/><path d="M12 16l1.5 5-1.5-2-1.5 2 1.5-5z"/></svg>',
+    "slipuzz": f'<svg {_S} fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 8-7 5-7-5 7-8z"/><path d="M12 3v13M5 11h14"/><path d="M12 16l1.5 5-1.5-2-1.5 2 1.5-5z"/></svg>',
     "filters": f'<svg {_S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2" fill="currentColor" stroke="none"/><circle cx="10" cy="17" r="2.2" fill="currentColor" stroke="none"/></svg>',
     "diagnostics": f'<svg {_S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
     "save": f'<svg {_S} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l3 3v15H4V3z"/><path d="M8 3v6h8V3M7 21v-7h10v7"/></svg>',
@@ -65,7 +65,7 @@ SVG_ICONS["network"] = SVG_ICONS["connectivity"]
 SVG_ICONS["lightning"] = SVG_ICONS["bolt"]
 SVG_ICONS["sort_clean"] = SVG_ICONS["sort"]
 SVG_ICONS["trash"] = SVG_ICONS["clear"]
-SVG_ICONS["airkite"] = SVG_ICONS["kite"]
+SVG_ICONS["airslipuzz"] = SVG_ICONS["slipuzz"]
 
 # ---------------------------------------------------------------------------
 # Rendering

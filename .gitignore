@@ -1,9 +1,9 @@
 # =============================================================================
-# Kite Zapret v1.0.0 — gitignore
+# Slipuzz Zapret v1.0.0 — gitignore
 # =============================================================================
 
 # ---- built artifacts / local exe ----
-ZapretByKite.exe
+ZapretBySlipuzz.exe
 ZapretGUI.exe
 *.exe
 !bin/winws.exe

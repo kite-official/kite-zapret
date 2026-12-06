@@ -1,7 +1,7 @@
 """
 tray.py — system tray icon (pystray) with state indication + context menu.
 
-App name: Kite Zapret. Menu: Включить/Выключить · Открыть · Выход.
+App name: Slipuzz Zapret. Menu: Включить/Выключить · Открыть · Выход.
 Icon color: accent/green when running, gray when stopped.
 """
 
@@ -19,7 +19,7 @@ class TrayIcon:
     def __init__(
         self,
         *,
-        app_name: str = "Kite Zapret",
+        app_name: str = "Slipuzz Zapret",
         accent_hex: str = "#007AFF",
         on_toggle: Callable[[], None],
         on_open: Callable[[], None],
