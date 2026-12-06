@@ -1,250 +1,125 @@
-<!-- ═══════════════════════════════════════════════════════════════════════
-     Slipuzz Zapret
-     Фирменный стиль с профилем slipuzz: эстетика Vanilla (Nekopara),
-     холодные бело-голубые + тёмные тона. Без битых ссылок.
-     ═══════════════════════════════════════════════════════════════════════ -->
-
 <div align="center">
 
-<img src="assets/banner.svg" alt="Slipuzz Zapret — локальный менеджер сетевых профилей для Windows на WinDivert" width="100%" />
+<img src="assets/banner.svg" alt="Slipuzz Zapret - GUI для zapret на Windows" width="100%" />
 
 <br />
 
-**Локальный менеджер сетевых профилей для Windows на движке [`zapret`](https://github.com/bol-van/zapret) (`winws.exe` + WinDivert).**
-Автоподбор стратегий, живая диагностика пинга, встроенный Telegram-прокси — без телеметрии и внешних серверов.
+**GUI для [zapret](https://github.com/bol-van/zapret) (`winws.exe` + WinDivert) на Windows.**
+Я сделал это, чтобы не ковырять `.bat`, `sc.exe` и списки руками: выбрал профиль, нажал «ВКЛЮЧИТЬ», программа сама подняла `winws.exe`.
 
 <br />
 
-<a href="https://github.com/slipuzz/slipuzz-zapret/releases/latest"><img src="https://img.shields.io/github/v/release/slipuzz/slipuzz-zapret?style=for-the-badge&label=release&labelColor=0d1117&color=88c0d0" alt="Последний релиз" /></a>
-<img src="https://img.shields.io/badge/version-v1.1.0-0d1117?style=for-the-badge&labelColor=1f3a5f&color=a3d5ff" alt="Версия v1.1.0" />
-<img src="https://img.shields.io/badge/platform-Windows-0d1117?style=for-the-badge&labelColor=0d1117&color=88c0d0" alt="Платформа Windows" />
-<img src="https://img.shields.io/badge/Python-3.12-0d1117?style=for-the-badge&labelColor=0d1117&color=a3d5ff&logo=python&logoColor=ffffff" alt="Python 3.12" />
-<a href="https://t.me/slipuzz"><img src="https://img.shields.io/badge/Telegram-@slipuzz-0d1117?style=for-the-badge&labelColor=1f3a5f&color=88c0d0&logo=telegram&logoColor=a3d5ff" alt="Telegram @slipuzz" /></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0d1117?style=for-the-badge&labelColor=0d1117&color=88c0d0" alt="Лицензия MIT" /></a>
+<a href="https://github.com/slipuzz/slipuzz-zapret/releases/latest"><img src="https://img.shields.io/github/v/release/slipuzz/slipuzz-zapret?style=for-the-badge&label=RELEASE&labelColor=0d1117&color=88c0d0" alt="RELEASE" /></a>
+<img src="https://img.shields.io/badge/WINDOWS-0d1117?style=for-the-badge&labelColor=0d1117&color=a3d5ff" alt="WINDOWS" />
+<img src="https://img.shields.io/badge/PYTHON-3.12-0d1117?style=for-the-badge&labelColor=1f3a5f&color=88c0d0&logo=python&logoColor=ffffff" alt="PYTHON 3.12" />
+<a href="https://t.me/slipuzz"><img src="https://img.shields.io/badge/TELEGRAM-@slipuzz-0d1117?style=for-the-badge&labelColor=1f3a5f&color=a3d5ff&logo=telegram&logoColor=ffffff" alt="TELEGRAM @slipuzz" /></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-0d1117?style=for-the-badge&labelColor=0d1117&color=88c0d0" alt="LICENSE MIT" /></a>
 
 <br /><br />
 
-<a href="https://github.com/slipuzz/slipuzz-zapret/releases/latest">⬇️ Скачать последний релиз</a> ·
-<a href="https://github.com/slipuzz/slipuzz-zapret">🏠 Репозиторий</a> ·
-<a href="CHANGELOG.md">📝 CHANGELOG</a> ·
-<a href="https://t.me/slipuzz">💬 Telegram</a>
+<a href="https://github.com/slipuzz/slipuzz-zapret/releases/latest">Скачать релиз</a> ·
+<a href="https://github.com/slipuzz/slipuzz-zapret">Репозиторий</a> ·
+<a href="CHANGELOG.md">CHANGELOG</a> ·
+<a href="https://t.me/slipuzz">Telegram</a>
 
 </div>
 
 ---
 
-## 🐾 Что это
+## Что это
 
-**Slipuzz Zapret** — аккуратная, быстрая графическая оболочка (GUI) над открытым движком
-[`zapret`](https://github.com/bol-van/zapret) (`winws.exe` + **WinDivert**) для **Windows 10/11 (x64)**.
+`zapret` это движок для обхода DPI. Сам по себе он консольный: `winws.exe`, `sc.exe`, WinDivert, профили `general*.bat`, списки доменов в `lists/`. Руками всё настраивать неудобно.
 
-Это **локальный** инструмент: приложение **не** подключается к удалённым серверам Slipuzz Zapret,
-**не** передаёт ваши данные и **не** использует телеметрию. Всё работает на вашем ПК.
+Slipuzz Zapret это просто GUI поверх `winws.exe`. Локально, без телеметрии. Ничего не отправляет. На вашем ПК лежат `bin/winws.exe`, `bin/WinDivert.dll`, `bin/WinDivert64.sys`, `lists/`, `general*.bat`. Дополнительные скрипты не нужны.
 
-Внутри профили `general*.bat`, движок `winws.exe` и WinDivert (`bin/WinDivert.dll`, `bin/WinDivert64.sys`),
-наборы списков в `lists/`. Дополнительные внешние скрипты не требуются — логика `winws.exe`
-(`--wf-*`, `--filter-*`, `--dpi-desync-*`, `sni`, `host`, `altorder`, `sc.exe`, WinDivert, tcp timestamps, ipset, hosts)
-перенесена в Python (`launcher-src/core.py`).
+Сделал для себя, выкладываю. Windows 10/11 x64, нужны права администратора.
 
----
+## Что внутри
 
-## ✨ Ключевые возможности
-
-> Основано на реальном коде репозитория: `launcher-src/app.py`, `launcher-src/core.py`, `launcher-src/tg_engine.py`.
-
-- **Оболочка для `zapret` / `winws.exe`.**
-  Генерация аргументов `winws.exe` из профилей `general*.bat`, разбор `.bat`, `%BIN%`/`%LISTS%`, `^`, `!`,
-  `sc.exe`, WinDivert, один клик «ВКЛЮЧИТЬ» / «ВЫКЛЮЧИТЬ» / перезапуск, статус `winws.exe` / `WinDivert` / службы.
-- **Автоподбор лучшей стратегии.**
-  Кнопка «Автоподбор лучшей стратегии» в фоне перебирает все `general*.bat`, проверяет доступность по HTTPS,
-  измеряет задержку и выбирает **самый быстрый рабочий** профиль (сортировка: больше доступных целей → меньше мс).
-- **Живая диагностика пинга.**
-  Постоянно показывает задержку (мс) до **YouTube**, **Cloudflare** и **Discord**, статус сервисов,
-  диагностику, логи в реальном времени. Проверки идут в фоновом потоке, интерфейс не зависает.
-- **Встроенный `tg-ws-proxy`.**
-  Локальный **MTProto**-прокси для Telegram на `127.0.0.1:1080`, движок
-  [`Flowseal/tg-ws-proxy`](https://github.com/Flowseal/tg-ws-proxy) **v1.12.0**
-  (`launcher-src/tg_engine.py` + `launcher-src/tg_ws_proxy/`, **MTProto-over-WSS**, запасной Cloudflare-прокси),
-  собственный `asyncio`-цикл в фоне, без консольных окон, без внешнего прокси-сервера.
-  Подключение в 1 клик: `tg://proxy?server=127.0.0.1&port=1080&secret=dd…` (случайный секрет на запуск),
-  настройки на вкладке «Главная» и «Настройки → Локальный TG-прокси».
-- **Удобный редактор списков доменов.**
-  Моноширинный редактор, автоочистка ссылок (`http(s)://`, `www.`, `/путь`), удаление дубликатов,
-  сортировка, готовые пресеты, списки исключений, сохранение в **UTF-8 без BOM**.
-- **Современный дизайн для Windows.**
-  `customtkinter`, **Fluent UI** / Apple-minimalism, **Liquid Glass**, прозрачные поверхности, карточки,
-  светлая/тёмная/системная тема, **6 акцентов**, скругление карточек, настройки в `gui-config.json`.
-- **Системный трей.**
-  Значок с состоянием, быстрое меню (включить/выключить, сменить профиль, открыть, выход),
-  сворачивание в трей, **запуск вместе с Windows**, автозапуск последнего профиля, установка службы.
-- **Локально и прозрачно.**
-  Без обфускации, без телеметрии, без секретов/токенов в репозитории; `gui-config.json`, бэкапы и логи — локально.
-
----
-
-## 🖼️ Скриншот интерфейса
+- GUI на `customtkinter`. Fluent UI, Liquid Glass, светлая/тёмная/системная тема, акценты, `gui-config.json`.
+- Один клик «ВКЛЮЧИТЬ» / «ВЫКЛЮЧИТЬ», перезапуск, выбор профиля `general*.bat`, статус `winws.exe`, WinDivert, служб.
+- **Автоподбор стратегии.** Кнопка «Автоподбор лучшей стратегии». Программа по очереди поднимает `winws.exe` на каждом `general*.bat`, проверяет доступность по HTTPS, меряет задержку и берёт самый быстрый рабочий профиль. Сортировка: больше доступных целей, потом меньше мс.
+- **Пинг.** Постоянно видно задержку до YouTube, Cloudflare, Discord, в мс, в фоне.
+- **Встроенный `tg-ws-proxy`.** Локальный MTProto-прокси для Telegram на `127.0.0.1:1080`, движок [`Flowseal/tg-ws-proxy`](https://github.com/Flowseal/tg-ws-proxy) v1.12.0 (`tg_engine.py` + `tg_ws_proxy/`, MTProto-over-WSS, запасной Cloudflare-прокси), без консольных окон, без внешнего прокси-сервера. Подключение в 1 клик `tg://proxy?server=127.0.0.1&port=1080&secret=dd...`, секрет случайный на запуск.
+- Редактор списков доменов: автоочистка ссылок, удаление дубликатов, сортировка, пресеты, исключения, UTF-8 без BOM.
+- Системный трей, запуск вместе с Windows, автозапуск последнего профиля, установка службы `sc.exe`.
+- Открытый код в `launcher-src/`, без обфускации, без телеметрии, без секретов в репозитории.
 
 <div align="center">
 
-<!-- Главный экран программы. Если нужно, замените docs/screenshots/main.jpg своим снимком. -->
+<!-- Главный экран. Можно заменить docs/screenshots/main.jpg на assets/preview.png -->
 <img src="docs/screenshots/main.jpg" alt="Главный экран Slipuzz Zapret" width="100%" />
 
 </div>
 
-<!-- Место под дополнительное превью:
-     добавьте assets/preview.png или SVG-превью и вставьте сюда
-     <img src="assets/preview.png" alt="Превью интерфейса Slipuzz Zapret" width="100%" /> -->
+## Установка
 
----
+**Готовый релиз.** Качаем `.zip` или `.exe` из [последнего релиза](https://github.com/slipuzz/slipuzz-zapret/releases/latest) официального репозитория [`slipuzz/slipuzz-zapret`](https://github.com/slipuzz/slipuzz-zapret). Распаковываем в папку без кириллицы, например `C:\SlipuzzZapret`. Запускаем `.exe` от имени администратора. Выбираем профиль или «Автоподбор лучшей стратегии», потом «ВКЛЮЧИТЬ». `winws.exe` и WinDivert внутри. В релизе есть `SHA256SUMS.txt`.
 
-## 📦 Установка и запуск
-
-### Требования
-
-- **Windows 10 / 11 (x64)**;
-- **права администратора** (нужны для **WinDivert** и служб Windows `sc.exe`);
-- папка без кириллицы в пути (например `C:\SlipuzzZapret`);
-- для запуска из исходников — **Python 3.12**.
-
-### 1. Готовый релиз (рекомендуется)
-
-1. Откройте **[последний релиз](https://github.com/slipuzz/slipuzz-zapret/releases/latest)** официального репозитория
-   [`slipuzz/slipuzz-zapret`](https://github.com/slipuzz/slipuzz-zapret).
-2. Скачайте **`.zip`** (портативная сборка) или **`.exe`** из раздела **Assets**.
-3. Распакуйте архив в папку **без кириллицы** (например `C:\SlipuzzZapret`).
-4. Запустите **`.exe` от имени администратора** (правый клик → «Запуск от имени администратора»).
-5. Выберите профиль из `general*.bat` или нажмите **«Автоподбор лучшей стратегии»**, затем **«ВКЛЮЧИТЬ»**.
-
-Движок `winws.exe` и WinDivert входят в состав. Официальный релиз публикуется **только** в этом репозитории.
-Релиз содержит `SHA256SUMS.txt` для проверки целостности (см. ниже).
-
-### 2. Из исходников
+**Из исходников.** Нужен Python 3.12. PowerShell лучше от админа.
 
 ```powershell
-# PowerShell — лучше сразу «Запуск от имени администратора»
 git clone https://github.com/slipuzz/slipuzz-zapret.git
 cd slipuzz-zapret
-
 python -m pip install -r launcher-src\requirements.txt
 python main.py
 ```
 
-- Точка входа: **`main.py`** (тонкий shim, вызывает `app.main()` из `launcher-src\app.py`).
-  Можно и напрямую: `python launcher-src\app.py`.
-- Зависимости: **`launcher-src\requirements.txt`**
-  (`customtkinter`, `darkdetect`, `Pillow`, `pystray`, `PyInstaller`, `websockets`, `certifi`, `cryptography`, `httpx`, `h2`).
-- `bin/winws.exe`, `bin/WinDivert.dll`, `bin/WinDivert64.sys` уже в репозитории; `lists/` и `general*.bat` на месте.
+`main.py` в корне вызывает `app.main()` из `launcher-src\app.py`. Можно и напрямую `python launcher-src\app.py`. Зависимости в `launcher-src\requirements.txt`. `bin/`, `lists/`, `general*.bat` уже в репозитории.
 
-### 3. Первый запуск
-
-1. Запустите **от имени администратора**.
-2. Выберите профиль `general*.bat`.
-3. При желании нажмите **«Автоподбор лучшей стратегии»**.
-4. Нажмите **«ВКЛЮЧИТЬ»**. Смотрите **пинг** (YouTube / Cloudflare / Discord) и логи.
-5. При необходимости включите **локальный TG-прокси** и подключите Telegram по `tg://proxy…`.
-
----
-
-## 🛠️ Самостоятельная сборка
-
-Требуется **Python 3.12**. Сборка **PyInstaller `--onefile --noconsole --uac-admin`**, абсолютные пути,
-результат — **`ZapretBySlipuzz.exe`**.
+**Сборка.** Python 3.12, PyInstaller `--onefile --noconsole --uac-admin`, результат `ZapretBySlipuzz.exe`.
 
 ```powershell
 python -m pip install -r launcher-src\requirements.txt
 powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher-src\build.ps1
 ```
 
-Либо `.\launcher-src\build.ps1`. Подробнее — [`launcher-src/README.md`](launcher-src/README.md).
-Публичная прозрачная сборка `.exe` также выполняется через **GitHub Actions**
-([`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)).
+Подробнее в [`launcher-src/README.md`](launcher-src/README.md). Публичная сборка через [`release-windows.yml`](.github/workflows/release-windows.yml).
 
-### Проверка синтаксиса
+## Безопасность
+
+- Локально, без обфускации, без телеметрии, без секретов в репозитории.
+- `winws.exe` и WinDivert оригинальные, из [`bol-van/zapret-win-bundle`](https://github.com/bol-van/zapret-win-bundle).
+- Проверка хэшей `SHA256SUMS.txt`:
 
 ```powershell
-py -3.12 -m py_compile launcher-src\app.py launcher-src\core.py launcher-src\tg_engine.py `
-  launcher-src\tray.py launcher-src\icons.py launcher-src\ui\icons.py
-py -3.12 -m py_compile (Get-ChildItem launcher-src\tg_ws_proxy -Filter *.py).FullName
+Get-FileHash .\ZapretBySlipuzz.exe -Algorithm SHA256
 ```
 
----
+```bash
+sha256sum -c SHA256SUMS.txt
+```
 
-## 🔒 Безопасность и прозрачность
+- Нужны права администратора: WinDivert и службы Windows. `--uac-admin`.
+- Антивирус может ложно ругаться на `WinDivert64.sys` (`RiskTool.WinDivert`, `Not-A-Virus`) и `winws.exe`. Это фильтр пакетов. Добавьте папку в исключения, сверьте SHA256, качайте только из официального репозитория.
 
-- **Открытый исходный код** в `launcher-src/`, без обфускации, без телеметрии.
-- Приложение **не** подключается к серверам Slipuzz Zapret и **не** передаёт ваши данные.
-- **Оригинальные бинарники**: `winws.exe` (zapret) и WinDivert из официального
-  [`bol-van/zapret-win-bundle`](https://github.com/bol-van/zapret-win-bundle).
-- **Проверка хэшей.** Релиз содержит `SHA256SUMS.txt`:
+## FAQ
 
-  ```powershell
-  Get-FileHash .\ZapretBySlipuzz.exe -Algorithm SHA256
-  ```
+**Нужны права администратора?**
+Да. WinDivert и `sc.exe`. Запускайте `.exe` или `python main.py` от имени администратора.
 
-  ```bash
-  sha256sum -c SHA256SUMS.txt
-  ```
+**Антивирус ругается.**
+Часто на `WinDivert64.sys` и `winws.exe`. Добавьте папку в исключения, проверьте `SHA256SUMS.txt`, качайте из [`slipuzz/slipuzz-zapret`](https://github.com/slipuzz/slipuzz-zapret).
 
-- Никакие секреты/токены не сохраняются в репозитории.
-
-> [!WARNING]
-> Антивирусы могут **ложно срабатывать** на драйвер **WinDivert64.sys**
-> (`RiskTool.WinDivert` / `Not-A-Virus`) и на `winws.exe`. Это легитимный компонент фильтрации пакетов.
-> При необходимости добавьте папку программы в исключения антивируса, **сверяйте SHA256** из `SHA256SUMS.txt`
-> и скачивайте только из официального репозитория.
-
----
-
-## ❓ FAQ
-
-**Нужны ли права администратора?**
-Да. **WinDivert** и управление службами Windows (`sc.exe`) требуют админ-прав. Запускайте `.exe`
-(или `python main.py`) **от имени администратора**. Код проверяет `IsUserAnAdmin()`, сборка идёт с `--uac-admin`.
-
-**Антивирус ругается / ложное срабатывание.**
-Нормально для **WinDivert64.sys** и `winws.exe`: драйвер фильтрации пакетов. Добавьте папку в исключения,
-проверьте **SHA256** из `SHA256SUMS.txt`, качайте только из [`slipuzz/slipuzz-zapret`](https://github.com/slipuzz/slipuzz-zapret).
-
-**Не запускается `winws.exe` / нет эффекта.**
-Путь без кириллицы; права администратора; в `bin/` есть `winws.exe`, `WinDivert.dll`, `WinDivert64.sys`;
-`lists/` и `general*.bat` на месте; посмотрите **логи** и **диагностику**; попробуйте «Автоподбор лучшей стратегии».
+**Не работает `winws.exe`.**
+Путь без кириллицы, права админа, `bin/` с `winws.exe`, `WinDivert.dll`, `WinDivert64.sys`, `lists/` и `general*.bat`. Смотрите логи и диагностику, попробуйте автоподбор.
 
 **Не работает Telegram-прокси.**
-Включите «Локальный TG-прокси», порт `1080`, подключитесь по `tg://proxy?server=127.0.0.1&port=1080&secret=dd…`.
-Это **MTProto**, не SOCKS5; внешний прокси не нужен.
+Включите локальный TG-прокси, порт `1080`, `tg://proxy?server=127.0.0.1&port=1080&secret=dd...`. Это MTProto, не SOCKS5. Внешний прокси не нужен.
 
-**Где официальные релизы?**
-Только в [`slipuzz/slipuzz-zapret`](https://github.com/slipuzz/slipuzz-zapret/releases/latest).
+**Где релизы?**
+[`slipuzz/slipuzz-zapret`](https://github.com/slipuzz/slipuzz-zapret/releases/latest).
 
-**Как сообщить о проблеме / связаться?**
-[Telegram @slipuzz](https://t.me/slipuzz).
+## Спасибо
 
----
+[`bol-van/zapret`](https://github.com/bol-van/zapret), [`bol-van/zapret-win-bundle`](https://github.com/bol-van/zapret-win-bundle), [`Flowseal/zapret-discord-youtube`](https://github.com/Flowseal/zapret-discord-youtube), [`Flowseal/tg-ws-proxy`](https://github.com/Flowseal/tg-ws-proxy) v1.12.0, [`customtkinter`](https://github.com/TomSchimansky/CustomTkinter).
 
-## 🙏 Благодарности и лицензия
-
-- [`bol-van/zapret`](https://github.com/bol-van/zapret) — движок `winws.exe`, WinDivert;
-- [`bol-van/zapret-win-bundle`](https://github.com/bol-van/zapret-win-bundle) — готовая сборка для Windows;
-- [`Flowseal/zapret-discord-youtube`](https://github.com/Flowseal/zapret-discord-youtube) — эталонная сборка и стратегии `general*.bat`;
-- [`Flowseal/tg-ws-proxy`](https://github.com/Flowseal/tg-ws-proxy) **v1.12.0** — встроенный Telegram-прокси (MTProto-over-WSS);
-- [`customtkinter`](https://github.com/TomSchimansky/CustomTkinter), `pystray`, `darkdetect`, `Pillow`, `PyInstaller`.
-
-Сам **Slipuzz Zapret** распространяется по лицензии **MIT** — см. [LICENSE](LICENSE).
-Движок `zapret`/`winws.exe`, WinDivert и `tg-ws-proxy` имеют собственные лицензии; см. их репозитории.
+Slipuzz Zapret под **MIT**, см. [LICENSE](LICENSE). У `zapret`/`winws.exe`, WinDivert и `tg-ws-proxy` свои лицензии.
 
 ---
 
 <div align="center">
 
-### 💬 Автор · Telegram
-
-<a href="https://github.com/slipuzz"><img src="https://img.shields.io/badge/GitHub-slipuzz-0d1117?style=for-the-badge&labelColor=1f3a5f&color=88c0d0&logo=github&logoColor=a3d5ff" alt="GitHub slipuzz" /></a>
-<a href="https://t.me/slipuzz"><img src="https://img.shields.io/badge/Telegram-@slipuzz-0d1117?style=for-the-badge&labelColor=1f3a5f&color=88c0d0&logo=telegram&logoColor=a3d5ff" alt="Telegram @slipuzz" /></a>
-
-<br /><br />
-
-**[github.com/slipuzz](https://github.com/slipuzz)** · **[t.me/slipuzz](https://t.me/slipuzz)**
-
-<br /><sub>🐾 Slipuzz Zapret · эстетика Vanilla (Nekopara)</sub>
+Автор [github.com/slipuzz](https://github.com/slipuzz) · [t.me/slipuzz](https://t.me/slipuzz)
 
 </div>
