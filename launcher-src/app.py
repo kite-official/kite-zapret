@@ -26,7 +26,6 @@ from pathlib import Path
 from typing import Optional
 
 import ctypes
-import tkinter as tk
 import customtkinter as ctk
 
 _HERE = Path(__file__).resolve().parent
@@ -35,11 +34,6 @@ if str(_HERE) not in sys.path:
 
 import core  # noqa: E402
 import tg_engine  # noqa: E402
-import glass  # noqa: E402
-from glass import LiquidGlassRenderer, find_default_wallpaper  # noqa: E402
-from glass_card import GlassCard  # noqa: E402
-import acrylic  # noqa: E402
-from acrylic import TRANSPARENT_KEY  # noqa: E402
 from ui.icons import make_ctk_icon, make_ctk_image as svg_ctk_image  # noqa: E402
 from icons import (  # noqa: E402
     ACCENTS, ACCENT_LABELS, BRIGHT_ACCENTS, DARK_ON_ACCENT, WHITE_ON_ACCENT,
@@ -158,17 +152,6 @@ DEFAULT_CONFIG = {
     "app_autostart": False,
     "auto_activate_profile": False,
     "routing_mode": "selected_only",
-    # ---- Liquid Glass (defaults: light matte glass over light art) ----
-    "glass_kind": "light",               # "light" | "dark"
-    "glass_alpha": 0.70,                 # card tint opacity ~65-75%
-    "glass_blur": 18,                    # GaussianBlur radius
-    "wallpaper_path": "",                # custom character/wallpaper; "" = launcher-src/assets/wallpaper_default.*
-    # ---- native Windows Acrylic ----
-    "background_mode": "Acrylic + Персонаж",   # Acrylic + Персонаж | Чистый Acrylic | Сплошной
-    "acrylic_theme": "Тёмная",                 # Тёмная | Светлая
-    "acrylic_opacity": 0.75,                   # DWM GradientColor alpha 0..1
-    "character_path": "",                      # custom character image; "" = default
-    "remove_light_bg": True,                   # drop white/near-white pixels (R>240,G>240,B>240 -> a=0)
 }
 
 
@@ -209,11 +192,6 @@ def _format_log_line(msg: str) -> str:
 class SlipuzzZapretApp(ctk.CTk):
     def __init__(self):
         super().__init__()
-        # no flicker: stay hidden until UI is fully built + Acrylic applied
-        try:
-            self.withdraw()
-        except Exception:
-            pass
 
         self.core = core.ZapretCore(log=self._log_from_any_thread)
         self.config_path = self.core.root / "gui-config.json"
@@ -262,23 +240,6 @@ class SlipuzzZapretApp(ctk.CTk):
         self.tg_proxy = tg_engine.make_engine(host="127.0.0.1", port=int(self.config.get("tg_proxy_port", 1080)),
                                               log=self._log_from_any_thread)
 
-        # ---- Liquid Glass renderer ----
-        assets_dir = str(_resource_path("assets"))
-        default_wallpaper = find_default_wallpaper(assets_dir)
-        custom_wallpaper = (self.config.get("wallpaper_path") or "").strip()
-        wallpaper = custom_wallpaper if custom_wallpaper and os.path.isfile(custom_wallpaper) else default_wallpaper
-        self._default_wallpaper = default_wallpaper
-        self._glass = LiquidGlassRenderer(wallpaper_path=wallpaper)
-        self._glass.kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
-        try:
-            self._glass.alpha = float(self.config.get("glass_alpha", 0.70))
-        except Exception:
-            self._glass.alpha = 0.70
-        try:
-            self._glass.blur = int(self.config.get("glass_blur", 18))
-        except Exception:
-            self._glass.blur = 18
-
         self.core.quic_reset = bool(self.config.get("quic_reset", True))
         self.core.ensure_user_lists()
         self._apply_appearance()
@@ -301,34 +262,9 @@ class SlipuzzZapretApp(ctk.CTk):
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        # native Acrylic + character, once UI has real sizes; then show window
-        try:
-            self.update_idletasks()
-        except Exception:
-            pass
-        try:
-            self._render_all_glass()
-        except Exception:
-            pass
-        try:
-            self._apply_acrylic()
-        except Exception:
-            pass
-        try:
-            self._apply_character()
-        except Exception:
-            pass
         # --minimized: start hidden in tray (no window flash)
         if self._minimized:
-            try:
-                self.withdraw()
-            except Exception:
-                pass
-        else:
-            try:
-                self.deiconify()
-            except Exception:
-                pass
+            self.after(0, self.withdraw)
 
         # auto-connect + tg proxy autostart
         if self.config.get("tg_proxy_autostart"):
@@ -400,15 +336,13 @@ class SlipuzzZapretApp(ctk.CTk):
         return theme if theme in ("light", "dark", "system") else "system"
 
     def _apply_appearance(self) -> None:
-        # plain opaque window; wallpaper shown via _bg_label; NO transparency key
+        mode = self._effective_mode()
+        if mode not in ("light", "dark", "system"):
+            mode = "system"
+        ctk.set_appearance_mode(mode)
+        # Pure OLED Black background
         try:
-            glass_kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
-            if hasattr(self, "_glass"):
-                self._glass.kind = glass_kind
-            ctk.set_appearance_mode("dark" if glass_kind == "dark" else "light")
-            scheme = self._scheme()
-            self.configure(fg_color=scheme.get("bg", ("gray98", "gray11")))
-            self.wm_attributes("-transparentcolor", "")
+            self.configure(fg_color="#000000")
         except Exception:
             pass
 
@@ -442,18 +376,14 @@ class SlipuzzZapretApp(ctk.CTk):
         radius = self._radius()
         scheme = self._scheme()
 
-        # frames — content transparent; wallpaper behind; NO transparency key
+        # frames
         try:
-            self.nav.configure(fg_color="transparent")
-            self.content.configure(fg_color="transparent")
+            self.nav.configure(fg_color=scheme.get("nav", ("gray92", "gray14")))
+            self.content.configure(fg_color=scheme.get("bg", ("gray98", "gray11")))
         except Exception:
             pass
         for card in list(self._cards):
             try:
-                if isinstance(card, GlassCard):
-                    card.configure(corner_radius=radius)
-                    card.refresh()
-                    continue
                 card.configure(fg_color=scheme.get("card", ("white", "gray16")),
                                border_color=scheme.get("border", ("gray88", "gray24")),
                                corner_radius=radius)
@@ -497,165 +427,6 @@ class SlipuzzZapretApp(ctk.CTk):
     def _track_round(self, widget):
         self._round_widgets.append(widget)
         return widget
-
-    # ---- Liquid Glass background + Telegram ----
-    def _render_background(self) -> None:
-        if not hasattr(self, "_bg_label"):
-            return
-        if not hasattr(self, "_glass"):
-            return
-        try:
-            w = max(1, int(self.winfo_width())); h = max(1, int(self.winfo_height()))
-        except Exception:
-            return
-        if w <= 1 or h <= 1:
-            return
-        try:
-            img = self._glass.scaled_wallpaper(w, h)
-            if img is None:
-                return
-            self._bg_img = ctk.CTkImage(light_image=img, dark_image=img, size=(w, h))
-            self._bg_label.place(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1)
-            self._bg_label.configure(image=self._bg_img)
-            self._bg_label.lower()
-        except Exception:
-            pass
-        # cards recompute glass on resize
-        for card in list(self._cards):
-            try:
-                card.refresh()
-            except Exception:
-                pass
-
-    # ---- native Windows Acrylic + character overlay ----
-    def _apply_acrylic(self) -> None:
-        """Safe no-op.
-
-        We intentionally do NOT use `-transparentcolor` / `#010203`, do NOT
-        apply DWM Acrylic, and do NOT apply any blur. A plain opaque window
-        is guaranteed visible on every Windows; `_render_background` shows
-        the wallpaper, `GlassCard` is a normal bordered card.
-        """
-        try:
-            self.wm_attributes("-transparentcolor", "")
-        except Exception:
-            pass
-
-    def _apply_character(self) -> None:
-        """Place the character (Ванилла) bottom-right over Acrylic, no bg."""
-        if not hasattr(self, "_char_label"):
-            try:
-                self._char_label = tk.Label(self, image="", bg=TRANSPARENT_KEY,
-                                            borderwidth=0, highlightthickness=0)
-            except Exception:
-                self._char_label = None
-        if self._char_label is None:
-            return
-        mode = (self.config.get("background_mode") or "Acrylic + Персонаж")
-        show = (mode == "Acrylic + Персонаж")
-        if not show:
-            try:
-                self._char_label.place_forget()
-            except Exception:
-                pass
-            return
-        img = self._load_character_image()
-        if img is None:
-            try:
-                self._char_label.place_forget()
-            except Exception:
-                pass
-            return
-        try:
-            self._char_img = img  # keep reference
-            self._char_label.configure(image=img, bg=TRANSPARENT_KEY)
-            self._char_label.configure(image=img)
-            self._char_label.place(relx=1.0, rely=1.0, anchor="se", relwidth=0, relheight=0)
-            self._char_label.lift()
-        except Exception:
-            pass
-
-    def _character_path(self) -> Optional[str]:
-        custom = (self.config.get("wallpaper_path") or self.config.get("character_path") or "").strip()
-        if custom and os.path.isfile(custom):
-            return custom
-        d = getattr(self, "_default_wallpaper", None)
-        if d and os.path.isfile(d):
-            return d
-        try:
-            return find_default_wallpaper(str(_resource_path("assets")))
-        except Exception:
-            return None
-
-    def _load_character_image(self):
-        """Pillow: optional white-bg removal + trim, return a Tk PhotoImage."""
-        path = self._character_path()
-        if not path:
-            return None
-        try:
-            from PIL import Image, ImageTk
-            with Image.open(path) as im:
-                img = im.convert("RGBA")
-            if bool(self.config.get("remove_light_bg", True)):
-                img = _remove_light_bg(img)
-            img = _trim(img)
-            # cap size so it sits in the right area without covering cards
-            max_h = max(120, int(self.winfo_height() * 0.92))
-            if img.height > max_h:
-                ratio = max_h / img.height
-                img = img.resize((max(1, int(img.width * ratio)), max_h), Image.LANCZOS)
-            return ImageTk.PhotoImage(img)
-        except Exception:
-            return None
-
-    def _schedule_render_background(self, _event=None) -> None:
-        # debounce (<Configure> fires many times during startup/resize)
-        prev = getattr(self, "_bg_after", None)
-        if prev is not None:
-            try:
-                self.after_cancel(prev)
-            except Exception:
-                pass
-        self._bg_after = self.after(40, self._render_all_glass)
-
-    def _render_all_glass(self) -> None:
-        """Force redraw once widgets have real sizes (startup / resize)."""
-        # reentrancy guard: don't recurse via <Configure> triggered by configure()/wm_attributes
-        if getattr(self, "_rendering_glass", False):
-            return
-        self._rendering_glass = True
-        self._bg_after = None
-        try:
-            try:
-                self.update_idletasks()
-            except Exception:
-                pass
-            try:
-                self._render_background()
-            except Exception:
-                pass
-            for card in list(self._cards):
-                try:
-                    card.refresh()
-                except Exception:
-                    pass
-            # character overlay (never fatal); acrylic disabled
-            try:
-                self._apply_character()
-            except Exception:
-                pass
-        finally:
-            self._rendering_glass = False
-
-    def _open_telegram(self) -> None:
-        url = "https://t.me/slipuzz"
-        try:
-            os.startfile(url)  # noqa: S606
-        except Exception:
-            try:
-                import webbrowser; webbrowser.open(url)
-            except Exception as e:
-                self._log(f"Не удалось открыть Telegram: {e}")
 
     # ------------------------------ navigation ------------------------------
     def _highlight_nav(self) -> None:
@@ -708,7 +479,10 @@ class SlipuzzZapretApp(ctk.CTk):
         return frame
 
     def _card(self, master, **kw) -> ctk.CTkFrame:
-        card = GlassCard(master, self, corner_radius=self._radius(), **kw)
+        scheme = self._scheme()
+        card = ctk.CTkFrame(master, corner_radius=self._radius(),
+                            fg_color=scheme.get("card", ("white", "gray16")),
+                            border_width=1, border_color=scheme.get("border", ("gray88", "gray24")), **kw)
         self._cards.append(card)
         return card
 
@@ -724,52 +498,37 @@ class SlipuzzZapretApp(ctk.CTk):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        # full-window wallpaper background (not darkened), behind everything
-        self._bg_label = ctk.CTkLabel(self, text="", image=None, fg_color="transparent")
-        self._bg_label.place(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1)
-        try:
-            self._bg_label.lower()
-        except Exception:
-            pass
-        self.bind("<Configure>", self._schedule_render_background, add="+")
-
         scheme = self._scheme()
-        # compact narrow icon navigation rail (transparent so wallpaper shows)
-        self.nav = ctk.CTkFrame(self, width=64, corner_radius=0, fg_color="transparent")
+        self.nav = ctk.CTkFrame(self, width=190, corner_radius=0, fg_color=scheme.get("nav", ("gray92", "gray14")))
         self.nav.grid(row=0, column=0, sticky="nsew")
         self.nav.grid_propagate(False)
         self.nav.grid_rowconfigure(99, weight=1)
-        self.nav.grid_columnconfigure(0, weight=1)
 
-        logo = ctk.CTkLabel(self.nav, text="", image=make_ctk_image("home", 24, glass.GLASS_ACCENT, glass.GLASS_ACCENT))
-        logo.grid(row=0, column=0, sticky="ew", pady=(14, 10))
+        logo = ctk.CTkLabel(self.nav, text="  Slipuzz Zapret", font=ctk.CTkFont(size=19, weight="bold"), anchor="w")
+        logo.grid(row=0, column=0, sticky="ew", padx=16, pady=(20, 2))
+        ver = ctk.CTkLabel(self.nav, text=f"  {APP_SUBTITLE}", font=ctk.CTkFont(size=10),
+                           text_color=("gray45", "gray60"), anchor="w")
+        ver.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 14))
 
-        # icon-only navigation (compact gamer rail)
         sections = [
             ("Главная", "home"),
+            ("Фильтры и сеть", "filters"),
             ("Списки", "lists"),
             ("Диагностика", "diagnostics"),
             ("Настройки", "settings"),
         ]
-        self._nav_icons["_logo"] = "home"
-        for i, (name, icon_name) in enumerate(sections, start=1):
-            btn = ctk.CTkButton(self.nav, text="", width=48, height=44, corner_radius=self._radius(),
+        for i, (name, icon_name) in enumerate(sections, start=2):
+            btn = ctk.CTkButton(self.nav, text=name, anchor="w", height=40, corner_radius=self._radius(),
                                 fg_color="transparent", text_color=("gray15", "gray85"),
-                                hover_color=("gray85", "gray22"),
+                                hover_color=("gray85", "gray22"), font=ctk.CTkFont(size=13),
                                 command=lambda n=name: self.show_section(n))
-            btn.grid(row=i, column=0, sticky="ew", padx=8, pady=3)
+            btn.grid(row=i, column=0, sticky="ew", padx=10, pady=3)
             self._nav_buttons[name] = btn
             self._nav_icons[name] = icon_name
 
-        # Telegram link at the very bottom of the rail
-        tg_btn = ctk.CTkButton(self.nav, text="", width=48, height=44, corner_radius=self._radius(),
-                               fg_color="transparent", hover_color=("gray85", "gray22"),
-                               image=make_ctk_image("telegram", 22, glass.GLASS_ACCENT, glass.GLASS_ACCENT),
-                               command=self._open_telegram)
-        tg_btn.grid(row=100, column=0, sticky="ew", padx=8, pady=10)
-        self._tg_nav_button = tg_btn
+        ctk.CTkLabel(self.nav, text="", font=ctk.CTkFont(size=10)).grid(row=100, column=0, pady=10)
 
-        self.content = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
+        self.content = ctk.CTkFrame(self, corner_radius=0, fg_color=scheme.get("bg", ("gray98", "gray11")))
         self.content.grid(row=0, column=1, sticky="nsew")
         self.content.grid_columnconfigure(0, weight=1)
         self.content.grid_rowconfigure(0, weight=1)
@@ -782,13 +541,6 @@ class SlipuzzZapretApp(ctk.CTk):
         self._build_settings()
         self.show_section("Главная")
 
-        # after real layout, force a full redraw once widgets have sizes
-        try:
-            self.update_idletasks()
-        except Exception:
-            pass
-        self.after(50, self._render_all_glass)
-
     # ==================================================================
     # SECTION: ГЛАВНАЯ
     # ==================================================================
@@ -797,16 +549,8 @@ class SlipuzzZapretApp(ctk.CTk):
         s = self._section("Главная")
         self._title(s, "Главная", "Подключение и выбор стратегии")
 
-        # gamer layout: cards left + centered; right side stays open for the wallpaper art
-        body = ctk.CTkFrame(s, fg_color="transparent")
-        body.pack(side="left", fill="y", anchor="nw", padx=20, pady=8)
-        body.configure(width=430); body.pack_propagate(False)
-
-        # ---- ZAPRET ----
-        card = self._card(body); card.pack(fill="x", pady=8)
-        ctk.CTkLabel(card, text="ZAPRET", font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=glass.GLASS_ACCENT, anchor="w").pack(anchor="w", padx=18, pady=(12, 0))
-        row = ctk.CTkFrame(card, fg_color="transparent"); row.pack(fill="x", padx=18, pady=12)
+        card = self._card(s); card.pack(fill="x", padx=24, pady=8)
+        row = ctk.CTkFrame(card, fg_color="transparent"); row.pack(fill="x", padx=18, pady=16)
         self.status_dot = ctk.CTkLabel(row, text="", width=44)
         self.status_dot.pack(side="left")
         info = ctk.CTkFrame(row, fg_color="transparent"); info.pack(side="left", fill="x", expand=True)
@@ -815,18 +559,17 @@ class SlipuzzZapretApp(ctk.CTk):
         self.status_sub = ctk.CTkLabel(info, text="winws.exe не запущен", font=ctk.CTkFont(size=11),
                                        text_color=("gray45", "gray60"), anchor="w")
         self.status_sub.pack(anchor="w")
-        # keep ping label (legacy) but visible pills below
         self.ping_label = ctk.CTkLabel(info, text="", font=ctk.CTkFont(size=11),
                                        text_color=("gray45", "gray60"), anchor="w")
         self.ping_label.pack(anchor="w", pady=(2, 0))
 
-        self.main_button = ctk.CTkButton(body, text="ВКЛЮЧИТЬ", height=52, corner_radius=self._radius(),
+        self.main_button = ctk.CTkButton(s, text="ВКЛЮЧИТЬ", height=52, corner_radius=self._radius(),
                                          font=ctk.CTkFont(size=17, weight="bold"), command=self._toggle_connect)
-        self.main_button.pack(fill="x", pady=(8, 10))
+        self.main_button.pack(fill="x", padx=24, pady=(8, 10))
         self._track(self.main_button, fg_color="pair", hover_color="pair", text_color="on_accent")
         self._track_round(self.main_button)
 
-        scard = self._card(body); scard.pack(fill="x", pady=6)
+        scard = self._card(s); scard.pack(fill="x", padx=24, pady=6)
         srow = ctk.CTkFrame(scard, fg_color="transparent"); srow.pack(fill="x", padx=14, pady=12)
         ctk.CTkLabel(srow, text="Стратегия", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
         self.strategy_menu = ctk.CTkOptionMenu(srow, values=["—"], command=self._on_strategy_change, width=240, corner_radius=self._radius())
@@ -834,7 +577,7 @@ class SlipuzzZapretApp(ctk.CTk):
         self._track(self.strategy_menu, fg_color="pair", button_color="pair", button_hover_color="pair", text_color="on_accent")
         self._track_round(self.strategy_menu)
 
-        btn_row = ctk.CTkFrame(body, fg_color="transparent"); btn_row.pack(fill="x", pady=6)
+        btn_row = ctk.CTkFrame(s, fg_color="transparent"); btn_row.pack(fill="x", padx=24, pady=6)
         btn_row.grid_columnconfigure((0, 1), weight=1)
         self.auto_button = ctk.CTkButton(btn_row, text="Автоподбор лучшей стратегии", height=42, corner_radius=self._radius(),
                                          font=ctk.CTkFont(size=13, weight="bold"), command=self._auto_select)
@@ -847,70 +590,30 @@ class SlipuzzZapretApp(ctk.CTk):
         self.restart_button.grid(row=0, column=1, sticky="ew", padx=(6, 0))
         self._track_round(self.restart_button)
 
-        self.auto_progress = ctk.CTkProgressBar(body, height=8, corner_radius=4); self.auto_progress.pack(fill="x", pady=(8, 0))
+        self.auto_progress = ctk.CTkProgressBar(s, height=8, corner_radius=4); self.auto_progress.pack(fill="x", padx=24, pady=(8, 0))
         self.auto_progress.set(0); self._track(self.auto_progress, progress_color="pair")
-        self.auto_status = ctk.CTkLabel(body, text="", font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w")
-        self.auto_status.pack(fill="x", pady=(4, 0))
+        self.auto_status = ctk.CTkLabel(s, text="", font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w")
+        self.auto_status.pack(fill="x", padx=24, pady=(4, 0))
 
-        # ---- TG WS PROXY ----
-        tcard = self._card(body); tcard.pack(fill="x", pady=(10, 8))
+        # ---- local TG proxy (v1.1.0) ----
+        tcard = self._card(s); tcard.pack(fill="x", padx=24, pady=(10, 8))
         trow = ctk.CTkFrame(tcard, fg_color="transparent"); trow.pack(fill="x", padx=14, pady=12)
         tinfo = ctk.CTkFrame(trow, fg_color="transparent"); tinfo.pack(side="left", fill="x", expand=True)
         port = int(self.config.get("tg_proxy_port", 1080))
-        ctk.CTkLabel(tinfo, text="TG WS PROXY", font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w")
+        ctk.CTkLabel(tinfo, text="Локальный TG-прокси", font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w")
         self.tg_status_label = ctk.CTkLabel(tinfo, text=f"127.0.0.1:{port} · выключен", font=ctk.CTkFont(size=11),
                                             text_color=("gray45", "gray60"), anchor="w")
         self.tg_status_label.pack(anchor="w")
-        # switch: tg-ws-proxy
-        self.tg_switch = ctk.CTkSwitch(trow, text="tg-ws-proxy", width=46, command=self._toggle_tg_proxy)
-        self.tg_switch.pack(side="right", padx=(0, 6))
-        self._track(self.tg_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
-        if self.tg_proxy.is_running:
-            self.tg_switch.select()
-        # tg-ws-proxy switch wired
-        self.tg_button = self.tg_switch
-        # one-click connect — enough room so no letters are cut off
-        self.tg_connect_btn = ctk.CTkButton(tcard, text="Подключить Telegram в 1 клик", height=40, corner_radius=self._radius(),
-                                            command=self._connect_telegram, font=ctk.CTkFont(size=12, weight="bold"))
-        self.tg_connect_btn.pack(fill="x", padx=14, pady=(0, 12))
+        right = ctk.CTkFrame(trow, fg_color="transparent"); right.pack(side="right")
+        self.tg_button = ctk.CTkButton(right, text="TG-прокси", width=120, height=36, corner_radius=self._radius(),
+                                       command=self._toggle_tg_proxy, fg_color=("gray80", "gray24"),
+                                       text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
+        self.tg_button.pack(side="left", padx=(0, 8))
+        self.tg_connect_btn = ctk.CTkButton(right, text="Подключить Telegram в 1 клик", height=36, corner_radius=self._radius(),
+                                            command=self._connect_telegram, font=ctk.CTkFont(size=12))
+        self.tg_connect_btn.pack(side="left")
         self._track(self.tg_connect_btn, fg_color="pair", hover_color="pair", text_color="on_accent")
-        self._track_round(self.tg_connect_btn)
-
-        # ---- gamer quick toggles: Game Filter (UDP) + IPSet Filter ----
-        gcard = self._card(body); gcard.pack(fill="x", pady=6)
-        grow = ctk.CTkFrame(gcard, fg_color="transparent"); grow.pack(fill="x", padx=14, pady=12)
-        grow.grid_columnconfigure((0, 1), weight=1)
-        gf = ctk.CTkFrame(grow, fg_color="transparent"); gf.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        ctk.CTkLabel(gf, text="Игровой фильтр (UDP)", font=ctk.CTkFont(size=12, weight="bold"), anchor="w").pack(anchor="w")
-        self.game_switch = ctk.CTkSwitch(gf, text="", width=46, command=self._on_game_toggle)
-        self.game_switch.pack(anchor="w", pady=(4, 0))
-        self._track(self.game_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
-        try:
-            if self.core.game_filter().enabled:
-                self.game_switch.select()
-        except Exception:
-            pass
-        ipf = ctk.CTkFrame(grow, fg_color="transparent"); ipf.grid(row=0, column=1, sticky="ew", padx=(6, 0))
-        ctk.CTkLabel(ipf, text="Фильтр IPSet", font=ctk.CTkFont(size=12, weight="bold"), anchor="w").pack(anchor="w")
-        self.ipset_switch = ctk.CTkSwitch(ipf, text="", width=46, command=self._on_ipset_toggle)
-        self.ipset_switch.pack(anchor="w", pady=(4, 0))
-        self._track(self.ipset_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
-        try:
-            if self.core.ipset_mode() != "none":
-                self.ipset_switch.select()
-        except Exception:
-            pass
-
-        # ---- 3 even live-ping pills ----
-        ping_row = ctk.CTkFrame(body, fg_color="transparent"); ping_row.pack(fill="x", pady=(8, 8))
-        ping_row.grid_columnconfigure((0, 1, 2), weight=1, uniform="ping")
-        self.ping_pills = {}
-        for i, name in enumerate(PING_TARGETS.keys()):
-            pill = ctk.CTkLabel(ping_row, text=f"{name} —", font=ctk.CTkFont(size=11, weight="bold"),
-                                anchor="center", corner_radius=self._radius(),
-                                fg_color=("gray92", "gray16"), height=34)
-            pill.grid(row=0, column=i, sticky="ew", padx=3)
-            self.ping_pills[name] = pill
+        self._track_round(self.tg_button); self._track_round(self.tg_connect_btn)
 
     # ==================================================================
     # SECTION: ФИЛЬТРЫ И СЕТЬ
@@ -926,9 +629,9 @@ class SlipuzzZapretApp(ctk.CTk):
         ctk.CTkLabel(ginfo, text="Game Filter", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w")
         ctk.CTkLabel(ginfo, text="Расширенный перехват игрового трафика (TCP+UDP 1024-65535)",
                      font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w").pack(anchor="w")
-        self.game_switch_filters = ctk.CTkSwitch(grow, text="", width=46, command=self._on_game_toggle_filters)
-        self.game_switch_filters.pack(side="right")
-        self._track(self.game_switch_filters, progress_color="pair", button_color="pair", button_hover_color="pair")
+        self.game_switch = ctk.CTkSwitch(grow, text="", width=46, command=self._on_game_toggle)
+        self.game_switch.pack(side="right")
+        self._track(self.game_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
 
         # ---- QUIC reset (UDP 443) ----
         qcard = self._card(s); qcard.pack(fill="x", padx=24, pady=8)
@@ -1271,91 +974,6 @@ class SlipuzzZapretApp(ctk.CTk):
         s = self._section("Настройки")
         self._title(s, "Настройки", "Внешний вид и поведение")
 
-        # ---- Liquid Glass card ----
-        lgcard = self._card(s); lgcard.pack(fill="x", padx=24, pady=8)
-        ctk.CTkLabel(lgcard, text="Liquid Glass", font=ctk.CTkFont(size=14, weight="bold"), anchor="w").pack(anchor="w", padx=16, pady=(12, 4))
-
-        # «Стиль стекла: Светлое / Тёмное»
-        krow = ctk.CTkFrame(lgcard, fg_color="transparent"); krow.pack(fill="x", padx=16, pady=(4, 8))
-        ctk.CTkLabel(krow, text="Стиль стекла", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
-        self.glass_kind_seg = ctk.CTkSegmentedButton(krow, values=["Светлое", "Тёмное"], command=self._on_glass_kind,
-                                                     width=200, corner_radius=self._radius())
-        self.glass_kind_seg.set("Тёмное" if self.config.get("glass_kind") == "dark" else "Светлое")
-        self.glass_kind_seg.pack(side="right")
-        self._track(self.glass_kind_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent")
-
-        # «Режим фона»
-        mrow = ctk.CTkFrame(lgcard, fg_color="transparent"); mrow.pack(fill="x", padx=16, pady=(4, 8))
-        ctk.CTkLabel(mrow, text="Режим фона", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
-        self.background_mode_seg = ctk.CTkSegmentedButton(
-            mrow, values=["Acrylic + Персонаж", "Чистый Acrylic", "Сплошной"], command=self._on_background_mode,
-            width=300, corner_radius=self._radius())
-        self.background_mode_seg.set(self.config.get("background_mode", "Acrylic + Персонаж"))
-        self.background_mode_seg.pack(side="right")
-        self._track(self.background_mode_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent")
-
-        # «Тема Acrylic»
-        atrow = ctk.CTkFrame(lgcard, fg_color="transparent"); atrow.pack(fill="x", padx=16, pady=(4, 8))
-        ctk.CTkLabel(atrow, text="Тема Acrylic", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
-        self.acrylic_theme_seg = ctk.CTkSegmentedButton(atrow, values=["Тёмная", "Светлая"], command=self._on_acrylic_theme,
-                                                        width=200, corner_radius=self._radius())
-        self.acrylic_theme_seg.set(self.config.get("acrylic_theme", "Тёмная"))
-        self.acrylic_theme_seg.pack(side="right")
-        self._track(self.acrylic_theme_seg, selected_color="pair", selected_hover_color="pair", text_color="on_accent")
-
-        # «Прозрачность Acrylic»
-        aorow = ctk.CTkFrame(lgcard, fg_color="transparent"); aorow.pack(fill="x", padx=16, pady=(2, 4))
-        ctk.CTkLabel(aorow, text="Прозрачность Acrylic", font=ctk.CTkFont(size=12)).pack(side="left")
-        self.acrylic_op_val = ctk.CTkLabel(aorow, text=f"{int(float(self.config.get('acrylic_opacity',0.75))*100)}%", font=ctk.CTkFont(size=11))
-        self.acrylic_op_val.pack(side="right")
-        self.acrylic_opacity_slider = ctk.CTkSlider(lgcard, from_=0.0, to=1.0, number_of_steps=100, command=self._on_acrylic_opacity)
-        self.acrylic_opacity_slider.set(float(self.config.get("acrylic_opacity", 0.75)))
-        self.acrylic_opacity_slider.pack(fill="x", padx=16, pady=(0, 8))
-        self._track(self.acrylic_opacity_slider, progress_color="pair", button_color="pair", button_hover_color="pair")
-
-        # wallpaper buttons
-        wrow = ctk.CTkFrame(lgcard, fg_color="transparent"); wrow.pack(fill="x", padx=16, pady=(0, 8))
-        wrow.grid_columnconfigure((0, 1), weight=1)
-        choose_btn = ctk.CTkButton(wrow, text="Выбрать своего персонажа (.png / .jpg)", height=34, corner_radius=self._radius(),
-                                   command=self._choose_character, fg_color=("gray80", "gray24"),
-                                   text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
-        choose_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        reset_btn = ctk.CTkButton(wrow, text="Сбросить на стандартного", height=34, corner_radius=self._radius(),
-                                  command=self._reset_character, fg_color=("gray80", "gray24"),
-                                  text_color=("gray15", "gray85"), hover_color=("gray72", "gray30"))
-        reset_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
-        self._track_round(choose_btn); self._track_round(reset_btn)
-        # «Убирать белый фон картинки»
-        self.remove_light_bg_switch = ctk.CTkSwitch(lgcard, text="Убирать белый фон картинки",
-                                                    command=self._on_remove_light_bg, corner_radius=self._radius())
-        if bool(self.config.get("remove_light_bg", True)):
-            self.remove_light_bg_switch.select()
-        self.remove_light_bg_switch.pack(anchor="w", padx=16, pady=(2, 8))
-        self._track(self.remove_light_bg_switch, progress_color="pair", button_color="pair", button_hover_color="pair")
-        self.wallpaper_label = ctk.CTkLabel(lgcard, text=self._wallpaper_display(), font=ctk.CTkFont(size=11),
-                                            text_color=("gray45", "gray60"), anchor="w")
-        self.wallpaper_label.pack(fill="x", padx=16, pady=(0, 6))
-
-        # «Прозрачность стекла»
-        arow = ctk.CTkFrame(lgcard, fg_color="transparent"); arow.pack(fill="x", padx=16, pady=(2, 4))
-        ctk.CTkLabel(arow, text="Прозрачность стекла", font=ctk.CTkFont(size=12)).pack(side="left")
-        self.alpha_val_label = ctk.CTkLabel(arow, text=f"{int(float(self.config.get('glass_alpha',0.70))*100)}%", font=ctk.CTkFont(size=11))
-        self.alpha_val_label.pack(side="right")
-        self.alpha_slider = ctk.CTkSlider(lgcard, from_=0.30, to=1.0, number_of_steps=70, command=self._on_glass_alpha)
-        self.alpha_slider.set(float(self.config.get("glass_alpha", 0.70)))
-        self.alpha_slider.pack(fill="x", padx=16, pady=(0, 8))
-        self._track(self.alpha_slider, progress_color="pair", button_color="pair", button_hover_color="pair")
-
-        # «Размытие»
-        brow = ctk.CTkFrame(lgcard, fg_color="transparent"); brow.pack(fill="x", padx=16, pady=(2, 4))
-        ctk.CTkLabel(brow, text="Размытие", font=ctk.CTkFont(size=12)).pack(side="left")
-        self.blur_val_label = ctk.CTkLabel(brow, text=str(int(self.config.get("glass_blur", 18))), font=ctk.CTkFont(size=11))
-        self.blur_val_label.pack(side="right")
-        self.blur_slider = ctk.CTkSlider(lgcard, from_=0, to=40, number_of_steps=40, command=self._on_glass_blur)
-        self.blur_slider.set(int(self.config.get("glass_blur", 18)))
-        self.blur_slider.pack(fill="x", padx=16, pady=(0, 12))
-        self._track(self.blur_slider, progress_color="pair", button_color="pair", button_hover_color="pair")
-
         # ---- appearance card ----
         acard = self._card(s); acard.pack(fill="x", padx=24, pady=8)
 
@@ -1482,113 +1100,6 @@ class SlipuzzZapretApp(ctk.CTk):
         self.config["preset"] = name
         self._apply_style(); self._save_config()
 
-    # ---- Liquid Glass callbacks ----
-    def _wallpaper_display(self) -> str:
-        p = (self.config.get("wallpaper_path") or "").strip()
-        if p:
-            return "Обои: " + os.path.basename(p)
-        d = getattr(self, "_default_wallpaper", None)
-        return "Обои: " + (os.path.basename(d) if d else "wallpaper_default")
-
-    def _refresh_glass_view(self) -> None:
-        self._apply_style()
-        self._render_all_glass()
-        self._save_config()
-        try:
-            self.wallpaper_label.configure(text=self._wallpaper_display())
-        except Exception:
-            pass
-
-    def _on_glass_kind(self, label: str) -> None:
-        kind = "dark" if label == "Тёмное" else "light"
-        self.config["glass_kind"] = kind
-        self._glass.kind = kind
-        self._refresh_glass_view()
-
-    def _on_glass_alpha(self, value: float) -> None:
-        a = max(0.0, min(1.0, float(value)))
-        self.config["glass_alpha"] = round(a, 3)
-        self._glass.alpha = a
-        try:
-            self.alpha_val_label.configure(text=f"{int(a*100)}%")
-        except Exception:
-            pass
-        self._refresh_glass_view()
-
-    def _on_glass_blur(self, value: float) -> None:
-        b = max(0, int(round(float(value))))
-        self.config["glass_blur"] = b
-        self._glass.blur = b
-        try:
-            self.blur_val_label.configure(text=str(b))
-        except Exception:
-            pass
-        self._refresh_glass_view()
-
-    def _choose_wallpaper(self) -> None:
-        try:
-            from tkinter import filedialog
-            path = filedialog.askopenfilename(
-                title="Выбрать свои обои",
-                filetypes=[("Изображения", "*.png *.jpg *.jpeg *.webp *.bmp"), ("Все файлы", "*.*")])
-        except Exception:
-            path = ""
-        if not path:
-            return
-        if self._glass.set_wallpaper(path):
-            self.config["wallpaper_path"] = path
-            self._refresh_glass_view()
-
-    def _reset_wallpaper(self) -> None:
-        self.config["wallpaper_path"] = ""
-        self._glass.reset_wallpaper(getattr(self, "_default_wallpaper", None))
-        self._refresh_glass_view()
-
-    # ---- character + acrylic settings ----
-    def _on_background_mode(self, mode: str) -> None:
-        self.config["background_mode"] = mode
-        self._save_config(); self._apply_acrylic(); self._apply_character()
-
-    def _on_acrylic_theme(self, label: str) -> None:
-        self.config["acrylic_theme"] = label
-        self._save_config(); self._apply_acrylic()
-
-    def _on_acrylic_opacity(self, value: float) -> None:
-        v = max(0.0, min(1.0, float(value)))
-        self.config["acrylic_opacity"] = round(v, 3)
-        try:
-            self.acrylic_op_val.configure(text=f"{int(v*100)}%")
-        except Exception:
-            pass
-        self._save_config(); self._apply_acrylic()
-
-    def _on_remove_light_bg(self) -> None:
-        sw = getattr(self, "remove_light_bg_switch", None)
-        self.config["remove_light_bg"] = bool(sw.get()) if sw is not None else True
-        self._save_config(); self._apply_character()
-
-    def _choose_character(self) -> None:
-        try:
-            from tkinter import filedialog
-            path = filedialog.askopenfilename(
-                title="Выбрать своего персонажа",
-                filetypes=[("Изображения", "*.png *.jpg *.jpeg *.webp *.bmp"), ("Все файлы", "*.*")])
-        except Exception:
-            path = ""
-        if not path:
-            return
-        self.config["wallpaper_path"] = path
-        self.config["character_path"] = path
-        if self._glass.set_wallpaper(path):
-            pass
-        self._save_config(); self._apply_character(); self._render_all_glass()
-
-    def _reset_character(self) -> None:
-        self.config["wallpaper_path"] = ""
-        self.config["character_path"] = ""
-        self._glass.reset_wallpaper(getattr(self, "_default_wallpaper", None))
-        self._save_config(); self._apply_character(); self._render_all_glass()
-
     def _on_accent_change(self, key: str) -> None:
         self.config["accent"] = key
         self._apply_style(); self._save_config()
@@ -1679,14 +1190,7 @@ class SlipuzzZapretApp(ctk.CTk):
         running = self.tg_proxy.is_running
         try:
             self.tg_status_label.configure(text=f"127.0.0.1:{port} · " + ("включён" if running else "выключен"))
-        except Exception:
-            pass
-        # sync tg-ws-proxy switch state
-        try:
-            if running:
-                self.tg_switch.select()
-            else:
-                self.tg_switch.deselect()
+            self.tg_button.configure(text="TG-прокси: вкл" if running else "TG-прокси")
         except Exception:
             pass
 
@@ -2035,16 +1539,9 @@ class SlipuzzZapretApp(ctk.CTk):
         self._save_config()
         self._log(f"Сброс QUIC (UDP 443): {'включён' if enabled else 'выключен'} (перезапустите обход)")
 
-    def _on_game_toggle(self, *_args) -> None:
-        self._set_game_enabled(bool(self.game_switch.get()))
-
-    def _on_game_toggle_filters(self, *_args) -> None:
-        sw = getattr(self, "game_switch_filters", None)
-        self._set_game_enabled(bool(sw.get()) if sw is not None else not self.core.game_filter().enabled)
-
-    def _set_game_enabled(self, enabled: bool) -> None:
+    def _on_game_toggle(self) -> None:
+        enabled = bool(self.game_switch.get())
         self.core.set_game_filter_enabled(enabled)
-        self._refresh_game_switch()
         self._log(f"Game Filter: {'включён' if enabled else 'выключен'} (перезапустите обход)")
 
     def _on_ipset_change(self, mode: str) -> None:
@@ -2054,43 +1551,20 @@ class SlipuzzZapretApp(ctk.CTk):
             self._log(f"IPSet Filter: ошибка {e}")
         self._refresh_ipset_seg()
 
-    def _on_ipset_toggle(self) -> None:
-        """Геймерский тумблер «Фильтр IPSet»: включить (loaded) / выключить (none)."""
-        enabled = bool(self.ipset_switch.get())
-        self._on_ipset_change("loaded" if enabled else "none")
-
     def _refresh_ipset_seg(self) -> None:
         try:
-            mode = self.core.ipset_mode()
-        except Exception:
-            mode = "none"
-        try:
-            self.ipset_seg.set(mode)
-        except Exception:
-            pass
-        try:
-            if mode != "none":
-                self.ipset_switch.select()
-            else:
-                self.ipset_switch.deselect()
+            self.ipset_seg.set(self.core.ipset_mode())
         except Exception:
             pass
 
     def _refresh_game_switch(self) -> None:
         try:
-            enabled = self.core.game_filter().enabled
+            if self.core.game_filter().enabled:
+                self.game_switch.select()
+            else:
+                self.game_switch.deselect()
         except Exception:
-            enabled = False
-        for sw in (getattr(self, "game_switch", None), getattr(self, "game_switch_filters", None)):
-            try:
-                if sw is None:
-                    continue
-                if enabled:
-                    sw.select()
-                else:
-                    sw.deselect()
-            except Exception:
-                pass
+            pass
 
     def _sync_filters(self) -> None:
         self._refresh_ipset_seg(); self._refresh_game_switch()
@@ -2247,14 +1721,6 @@ class SlipuzzZapretApp(ctk.CTk):
             parts.append(f"{name} {v} ms" if v is not None else f"{name} —")
         if hasattr(self, "ping_label"):
             self.ping_label.configure(text="   ".join(parts))
-        # three even pills
-        pills = getattr(self, "ping_pills", None) or {}
-        for name, pill in pills.items():
-            try:
-                v = results.get(name)
-                pill.configure(text=f"{name} {v} ms" if v is not None else f"{name} —")
-            except Exception:
-                pass
 
     # ==================================================================
     # LOGGING
@@ -2323,126 +1789,13 @@ class SlipuzzZapretApp(ctk.CTk):
         self.destroy()
 
 
-# ---------------------------------------------------------------------------
-# Crash handling — never exit silently
-# ---------------------------------------------------------------------------
-
-def _appdata_dir() -> str:
-    base = os.environ.get("APPDATA") or os.environ.get("LOCALAPPDATA") or str(Path.home())
-    d = Path(base) / "SlipuzzZapret"
-    try:
-        d.mkdir(parents=True, exist_ok=True)
-    except Exception:
-        pass
-    return str(d)
-
-
-def _format_traceback(exc_type, exc_value, exc_tb) -> str:
-    import traceback
-    try:
-        return "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
-    except Exception:
-        try:
-            return f"{exc_type.__name__}: {exc_value}\n"
-        except Exception:
-            return "Unknown error\n"
-
-
-def _write_crash_log(text: str) -> Optional[str]:
-    try:
-        log_path = Path(_appdata_dir()) / "crash.log"
-        with open(log_path, "a", encoding="utf-8") as f:
-            f.write("\n" + "=" * 70 + "\n")
-            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
-            f.write(text + "\n")
-        return str(log_path)
-    except Exception:
-        return None
-
-
-def _message_box(text: str, title: str = "Slipuzz Zapret — критическая ошибка") -> None:
-    try:
-        ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)  # MB_ICONERROR
-    except Exception:
-        pass
-
-
-def _report_crash(exc_type, exc_value, exc_tb) -> None:
-    try:
-        tb = _format_traceback(exc_type, exc_value, exc_tb)
-        log_path = _write_crash_log(tb)
-        msg = f"Произошла критическая ошибка.\n\n{exc_type.__name__}: {exc_value}"
-        if log_path:
-            msg += f"\n\nПодробности записаны в:\n{log_path}"
-        _message_box(msg)
-    except Exception:
-        pass
-
-
-def _sys_excepthook(exc_type, exc_value, exc_tb) -> None:
-    _report_crash(exc_type, exc_value, exc_tb)
-
-
-def _install_crash_handler() -> None:
-    try:
-        sys.excepthook = _sys_excepthook
-    except Exception:
-        pass
-
-
-def _tk_callback_error(self, exc_type, exc_value, exc_tb) -> None:
-    """Route Tk callback exceptions to crash.log + MessageBox instead of silently dying."""
-    _report_crash(exc_type, exc_value, exc_tb)
-
-
 def main() -> None:
-    _install_crash_handler()
-    app = None
-    try:
-        app = SlipuzzZapretApp()
-        # never silently die on a Tk callback error
-        try:
-            app.report_callback_exception = _tk_callback_error  # type: ignore[assignment]
-        except Exception:
-            pass
-        app.mainloop()
-    except Exception:
-        exc_type, exc_value, exc_tb = sys.exc_info()
-        _report_crash(exc_type, exc_value, exc_tb)
-    finally:
-        try:
-            if app is not None:
-                app.destroy()
-        except Exception:
-            pass
+    app = SlipuzzZapretApp()
+    app.mainloop()
 
 
 if __name__ == "__main__":
     main()
-
-
-def _remove_light_bg(img):
-    """Make white / near-white pixels transparent (R>240,G>240,B>240 -> a=0)."""
-    img = img.convert("RGBA")
-    px = img.load()
-    w, h = img.size
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = px[x, y]
-            if r > 240 and g > 240 and b > 240:
-                px[x, y] = (r, g, b, 0)
-    return img
-
-
-def _trim(img):
-    """Crop transparent / empty margins around the figure."""
-    try:
-        bbox = img.getbbox()
-        if bbox:
-            return img.crop(bbox)
-    except Exception:
-        pass
-    return img
 
 
 def _clean_domain(line: str) -> str:
