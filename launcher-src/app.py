@@ -306,9 +306,18 @@ class SlipuzzZapretApp(ctk.CTk):
             self.update_idletasks()
         except Exception:
             pass
-        self._render_all_glass()
-        self._apply_acrylic()
-        self._apply_character()
+        try:
+            self._render_all_glass()
+        except Exception:
+            pass
+        try:
+            self._apply_acrylic()
+        except Exception:
+            pass
+        try:
+            self._apply_character()
+        except Exception:
+            pass
         # --minimized: start hidden in tray (no window flash)
         if self._minimized:
             try:
@@ -392,11 +401,11 @@ class SlipuzzZapretApp(ctk.CTk):
 
     def _apply_appearance(self) -> None:
         # Native Windows Acrylic; root + transparent containers use #010203 key
-        glass_kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
-        if hasattr(self, "_glass"):
-            self._glass.kind = glass_kind
-        ctk.set_appearance_mode("dark" if glass_kind == "dark" else "light")
         try:
+            glass_kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
+            if hasattr(self, "_glass"):
+                self._glass.kind = glass_kind
+            ctk.set_appearance_mode("dark" if glass_kind == "dark" else "light")
             self.configure(fg_color=TRANSPARENT_KEY)
         except Exception:
             pass
@@ -542,7 +551,10 @@ class SlipuzzZapretApp(ctk.CTk):
             opacity = float(self.config.get("acrylic_opacity", 0.75))
         except Exception:
             opacity = 0.75
-        acrylic.set_accent(self, accent_state, theme, opacity)
+        try:
+            acrylic.set_accent(self, accent_state, theme, opacity)
+        except Exception:
+            pass
 
     def _apply_character(self) -> None:
         """Place the character (Ванилла) bottom-right over Acrylic, no bg."""
@@ -628,15 +640,24 @@ class SlipuzzZapretApp(ctk.CTk):
             self.update_idletasks()
         except Exception:
             pass
-        self._render_background()
+        try:
+            self._render_background()
+        except Exception:
+            pass
         for card in list(self._cards):
             try:
                 card.refresh()
             except Exception:
                 pass
-        # re-apply native Acrylic + character
-        self._apply_acrylic()
-        self._apply_character()
+        # re-apply native Acrylic + character (never fatal)
+        try:
+            self._apply_acrylic()
+        except Exception:
+            pass
+        try:
+            self._apply_character()
+        except Exception:
+            pass
 
     def _open_telegram(self) -> None:
         url = "https://t.me/slipuzz"
@@ -2314,9 +2335,98 @@ class SlipuzzZapretApp(ctk.CTk):
         self.destroy()
 
 
+# ---------------------------------------------------------------------------
+# Crash handling — never exit silently
+# ---------------------------------------------------------------------------
+
+def _appdata_dir() -> str:
+    base = os.environ.get("APPDATA") or os.environ.get("LOCALAPPDATA") or str(Path.home())
+    d = Path(base) / "SlipuzzZapret"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+    return str(d)
+
+
+def _format_traceback(exc_type, exc_value, exc_tb) -> str:
+    import traceback
+    try:
+        return "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    except Exception:
+        try:
+            return f"{exc_type.__name__}: {exc_value}\n"
+        except Exception:
+            return "Unknown error\n"
+
+
+def _write_crash_log(text: str) -> Optional[str]:
+    try:
+        log_path = Path(_appdata_dir()) / "crash.log"
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write("\n" + "=" * 70 + "\n")
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+            f.write(text + "\n")
+        return str(log_path)
+    except Exception:
+        return None
+
+
+def _message_box(text: str, title: str = "Slipuzz Zapret — критическая ошибка") -> None:
+    try:
+        ctypes.windll.user32.MessageBoxW(None, text, title, 0x10)  # MB_ICONERROR
+    except Exception:
+        pass
+
+
+def _report_crash(exc_type, exc_value, exc_tb) -> None:
+    try:
+        tb = _format_traceback(exc_type, exc_value, exc_tb)
+        log_path = _write_crash_log(tb)
+        msg = f"Произошла критическая ошибка.\n\n{exc_type.__name__}: {exc_value}"
+        if log_path:
+            msg += f"\n\nПодробности записаны в:\n{log_path}"
+        _message_box(msg)
+    except Exception:
+        pass
+
+
+def _sys_excepthook(exc_type, exc_value, exc_tb) -> None:
+    _report_crash(exc_type, exc_value, exc_tb)
+
+
+def _install_crash_handler() -> None:
+    try:
+        sys.excepthook = _sys_excepthook
+    except Exception:
+        pass
+
+
+def _tk_callback_error(self, exc_type, exc_value, exc_tb) -> None:
+    """Route Tk callback exceptions to crash.log + MessageBox instead of silently dying."""
+    _report_crash(exc_type, exc_value, exc_tb)
+
+
 def main() -> None:
-    app = SlipuzzZapretApp()
-    app.mainloop()
+    _install_crash_handler()
+    app = None
+    try:
+        app = SlipuzzZapretApp()
+        # never silently die on a Tk callback error
+        try:
+            app.report_callback_exception = _tk_callback_error  # type: ignore[assignment]
+        except Exception:
+            pass
+        app.mainloop()
+    except Exception:
+        exc_type, exc_value, exc_tb = sys.exc_info()
+        _report_crash(exc_type, exc_value, exc_tb)
+    finally:
+        try:
+            if app is not None:
+                app.destroy()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":
