@@ -549,15 +549,18 @@ class SlipuzzZapretApp(ctk.CTk):
         s = self._section("Главная")
         self._title(s, "Главная", "Всё в одном месте · геймерский режим")
 
-        s.grid_columnconfigure(0, weight=1)
-        s.grid_columnconfigure(1, weight=1)
-        s.grid_rowconfigure(99, weight=1)
+        # separate grid container so `s` isn't mixed pack+grid
+        body = ctk.CTkFrame(s, fg_color="transparent")
+        body.pack(fill="both", expand=True)
+        body.grid_columnconfigure(0, weight=1)
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(99, weight=1)
         colw = max(280, int(WINDOW_W / 2) - 40)
 
         # ============================================================
         # CARD 1 — ВКЛЮЧИТЬ ZAPRET
         # ============================================================
-        z = self._card(s); z.grid(row=2, column=0, sticky="nsew", padx=(24, 8), pady=10)
+        z = self._card(body); z.grid(row=2, column=0, sticky="nsew", padx=(24, 8), pady=10)
         z.configure(width=colw); z.grid_propagate(False)
         zt = ctk.CTkLabel(z, text="ZAPRET", font=ctk.CTkFont(size=13, weight="bold"), anchor="w")
         zt.pack(anchor="w", padx=18, pady=(14, 4))
@@ -642,7 +645,7 @@ class SlipuzzZapretApp(ctk.CTk):
         # ============================================================
         # CARD 2 — TELEGRAM PROXY (tg-ws-proxy)
         # ============================================================
-        t = self._card(s); t.grid(row=2, column=1, sticky="nsew", padx=(8, 24), pady=10)
+        t = self._card(body); t.grid(row=2, column=1, sticky="nsew", padx=(8, 24), pady=10)
         t.configure(width=colw); t.grid_propagate(False)
         ctk.CTkLabel(t, text="TELEGRAM PROXY", font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w", padx=18, pady=(14, 4))
 
