@@ -1,121 +1,98 @@
-# Kite Zapret · v1.0.0
+<div align="center">
 
-**[Русский](#ru) · [English](#en)**
+# Kite Zapret · v1.1.0
 
-**Kite Zapret** — локальный графический менеджер сетевых профилей WinDivert, диагностики задержек
-(ping/HTTPS) и управления параметрами TCP/UDP-пакетов для Windows. Сетевой административный инструмент
-для тестирования и настройки маршрутизации пакетов.
+**Локальный графический менеджер сетевых профилей WinDivert, диагностики задержек (ping/HTTPS) и управления параметрами TCP/UDP-пакетов для Windows.**
 
-A modern, lightweight **local** Windows GUI for **WinDivert** network profiles, latency diagnostics
-(ping/HTTPS), and TCP/UDP packet-parameter management. A network-administration utility for packet
-routing testing and configuration.
+[**Скачать последний релиз (v1.1.0)**](https://github.com) · [**Список изменений**](CHANGELOG.md) · [**Лицензия MIT**](LICENSE)
 
-- **App version:** `v1.0.0`
-- **Bundled engine:** `winws.exe` `v1.10.3`, WinDivert (local)
-- **Final artifact:** `ZapretByKite.exe` (single self-contained `.exe`, UAC admin)
-- **Portable:** `KiteZapret-v1.0.0-win64.zip` + `SHA256SUMS.txt`
+</div>
 
 ---
 
-<a name="ru"></a>
-## Русский
+> [!CAUTION]
+> **ОСТЕРЕГАЙТЕСЬ ФЕЙКОВ**
+> Единственный официальный источник проекта — этот репозиторий: `https://github.com`.
+> Не скачивайте сборки со сторонних сайтов, Telegram-каналов и рекламных ссылок в поисковой выдаче.
 
-### Что это
-**Kite Zapret** — *локальный* графический менеджер сетевых профилей WinDivert, диагностики задержек
-(ping/HTTPS) и управления параметрами TCP/UDP-пакетов для Windows. Тонкая оболочка над `winws.exe` +
-WinDivert. Приложение **не содержит собственного серверного кода** и **не подключается ни к каким
-удалённым серверам Kite Zapret**: настройки применяются локально на вашей машине.
+> [!IMPORTANT]
+> **ОРИГИНАЛЬНЫЕ БИНАРНИКИ И ПРОВЕРКА ЦЕЛОСТНОСТИ**
+> Приложение является тонкой локальной оболочкой над `winws.exe` (`v1.10.3`) и драйвером `WinDivert`.
+> Программа **не содержит собственного серверного кода**, не собирает телеметрию и **не подключается ни к каким удалённым серверам Kite Zapret** — все правила применяются локально на вашей машине.
+> Проверить подлинность скачанного архива и исполняемого файла можно с помощью `SHA256SUMS.txt` в разделе Releases.
 
-### Принцип работы
-1. Выбирается **профиль** (любой `general*.bat` в корне).
-2. Параметры пакетов передаются `winws.exe` (`--wf-*`, `--filter-*`, `--dpi-desync-*` и т.д.);
-   служба WinDivert применяет локальные правила обработки пакетов. `%BIN%`, `%LISTS%`, списки и
-   `sc.exe`/`WinDivert`/`tcp timestamps`/`hosts`/`ipset` учитываются локально, без вызова внешних скриптов.
-3. Пользовательские списки и `gui-config.json` хранятся **на вашем диске**.
-4. **Без телеметрии, аналитики, отслеживания, рекламы.** Сеть используется только для диагностики
-   доступности (HTTPS/пинг), опциональной проверки обновлений и опциональных загрузок списков.
-5. **Без удалённых серверов Kite Zapret.** Никаких внешних прокси-серверов.
-
-### Возможности v1.0.0
-- **Главная:** крупная кнопка включения/выключения, статус, активный профиль,
-  **диагностика задержки** (ping/HTTPS, мс), выбор профиля, перезапуск,
-  **автоподбор профиля** (в фоне проверяет доступность, выбирает быстрый рабочий вариант).
-- **Сетевые профили:** управление параметрами пакетов, режимы фильтрации, порты TCP/UDP, перехват.
-- **Списки доменов/адресов:** быстрый редактор (моноширинный шрифт), автоочистка ссылок, дедупликация,
-  сортировка, пресеты, список исключений (идут напрямую). UTF-8 без BOM.
-- **Диагностика:** `winws.exe`, `WinDivert`, служба, очистка служб, логи в реальном времени,
-  **проверка доступности** (реальный HTTPS с обходом кэша, статус по сервису).
-- **Локальный SOCKS5-прокси** `127.0.0.1:1080`, asyncio, без внешних зависимостей и без внешних серверов.
-- **Системный трей**, запуск вместе с Windows, тёмная тема (OLED `#000000`), акцент `#0A84FF`,
-  векторные SVG-иконки, без эмодзи.
-- **Настройки:** `gui-config.json`, версия `v1.0.0`, проверка обновлений на GitHub.
-
-### Сборка
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher-src\build.ps1
-```
-Python 3.12 + `pip install -r launcher-src\requirements.txt`. PyInstaller `--onefile --noconsole --uac-admin`,
-абсолютные пути, `--specpath`, генерация `app.ico`.
-
-### Проверка контрольных сумм
-Релиз содержит `ZapretByKite.exe`, `KiteZapret-v1.0.0-win64.zip` (exe + `bin/` + `lists/` + `general*.bat`),
-`SHA256SUMS.txt`.
-```powershell
-Get-FileHash .\ZapretByKite.exe -Algorithm SHA256
-```
-```bash
-sha256sum -c SHA256SUMS.txt
-```
-Исходный код открыт; сборка прозрачно выполняется в GitHub Actions. **Без телеметрии, без удалённых серверов.**
-
-### Лицензия
-**MIT** (см. `LICENSE`). Движок `winws.exe` — `winws.exe`. Изменения — `CHANGELOG.md`.
+> [!WARNING]
+> **АНТИВИРУСЫ И ЗАЩИТНИК WINDOWS**
+> Драйвер `WinDivert` работает на низком уровне перехвата и фильтрации сетевых пакетов, поэтому Защитник Windows или сторонние антивирусы могут выдавать ложное срабатывание (`WinDivert` или `Not-a-virus:RiskTool.Multi.WinDivert`).
+> При необходимости добавьте папку с распакованным приложением в исключения антивируса.
 
 ---
 
-<a name="en"></a>
-## English
+## Состав релиза (`v1.1.0`)
 
-### What it is
-**Kite Zapret** is a *local* **WinDivert** network-profile manager, latency diagnostics (ping/HTTPS),
-and TCP/UDP packet-parameter configuration GUI for Windows. A thin shell over `winws.exe` + WinDivert.
-It ships **no proprietary server component** and **connects to no Kite Zapret remote servers**.
+- **Версия приложения:** `v1.1.0`
+- **Встроенный движок:** `winws.exe` `v1.10.3` + `WinDivert` (локально)
+- **Исполняемый файл:** `ZapretByKite.exe` (единый автономный `.exe`, запуск с правами администратора UAC)
+- **Портативный архив:** `KiteZapret-v1.1.0-win64.zip` (`ZapretByKite.exe` + `bin/` + `lists/` + `general*.bat`) + `SHA256SUMS.txt`
 
-### How it works
-1. Choose a **profile** (any `general*.bat` in the root).
-2. Packet parameters are passed to `winws.exe` (`--wf-*`, `--filter-*`, `--dpi-desync-*`, …); WinDivert
-   applies local packet-processing rules. `%BIN%`, `%LISTS%`, lists, `sc.exe`, `WinDivert`,
-   `tcp timestamps`, `hosts`, `ipset` are handled locally, without invoking external scripts.
-3. User lists + `gui-config.json` live **on your disk**.
-4. **No telemetry, no analytics, no tracking, no ads.** Network only for diagnostics, optional update
-   check, optional list downloads. **No Kite Zapret remote servers. No external proxy servers.**
+---
 
-### Features v1.0.0
-- **Home:** enable/disable, status, active profile, **latency diagnostics** (ping/HTTPS, ms),
-  profile picker, restart, **auto-pick profile** (background reachability scan → fastest working).
-- **Network profiles:** packet-parameter management, filter modes, TCP/UDP ports, capture.
-- **Domain/address lists:** fast monospace editor, URL auto-cleaning, dedupe, sort, presets,
-  exclusions (always direct). UTF-8 no BOM.
-- **Diagnostics:** `winws.exe`, `WinDivert`, service, cleanup, real-time logs, **availability check**.
-- **Local SOCKS5 proxy** `127.0.0.1:1080`, asyncio, no external deps, no external servers.
-- **System tray**, start-with-Windows, OLED `#000000`, accent `#0A84FF`, vector SVG icons, no emoji.
-- **Settings:** `gui-config.json`, version `v1.0.0`, GitHub update check.
+## Принцип работы
 
-### Build
+1. Выбирается **профиль** (любой файл `general*.bat` в корневой папке).
+2. Параметры пакетов передаются `winws.exe` (`--wf-*`, `--filter-*`, `--dpi-desync-*` и т.д.); локальная служба `WinDivert` применяет правила обработки пакетов. Переменные `%BIN%`, `%LISTS%`, списки доменов и `sc.exe` / `WinDivert` / `tcp timestamps` / `hosts` / `ipset` обрабатываются локально без вызова внешних скриптов.
+3. Пользовательские списки и файл конфигурации `gui-config.json` хранятся **исключительно на вашем диске**.
+4. **Без телеметрии, аналитики, трекинга и рекламы.** Сеть используется только для локальной диагностики доступности (HTTPS/пинг), опциональной проверки обновлений на GitHub и ручного обновления списков.
+
+---
+
+## Возможности `v1.1.0`
+
+- **Главная:** крупная кнопка запуска/остановки, статус службы, активный профиль, **диагностика задержки** (ping/HTTPS, мс), выбор профиля, перезапуск и **автоподбор лучшего профиля** (фоновая проверка доступности с автоматическим выбором самого быстрого рабочего варианта).
+- **Сетевые профили:** управление параметрами пакетов, режимы фильтрации, порты TCP/UDP и правила перехвата.
+- **Списки доменов и адресов:** встроенный редактор с моноширинным шрифтом, автоочистка ссылок, удаление дубликатов, сортировка, готовые пресеты и список исключений (трафик идёт напрямую). Сохранение в UTF-8 без BOM.
+- **Диагностика:** состояние `winws.exe`, `WinDivert` и системных служб, очистка зависших служб, логи в реальном времени и **проверка доступности сервисов** (реальный HTTPS-запрос с обходом кэша).
+- **Локальный SOCKS5-прокси:** встроенный прокси `127.0.0.1:1080` на `asyncio` для подключения Telegram в 1 клик — без внешних зависимостей и удалённых серверов.
+- **Кастомизация и удобство:** сворачивание в системный трей Windows, автозапуск вместе с системой, темы оформления (Светлая, Тёмная, Системная, пресеты), выбор акцентного цвета и скругления углов, векторные SVG-иконки.
+- **Настройки и обновления:** хранение параметров в `gui-config.json`, проверка обновлений и ядра на GitHub.
+
+---
+
+## Быстрый старт
+
+1. Скачайте архив `KiteZapret-v1.1.0-win64.zip` на странице [**Releases**](https://github.com).
+2. Распакуйте содержимое архива в любую удобную папку (желательно без кириллицы и пробелов в пути).
+3. Запустите `ZapretByKite.exe` от имени администратора и нажмите **«Включить»** или **«Автоподбор лучшей стратегии»**.
+
+---
+
+## Сборка из исходников
+
+Для самостоятельной сборки `.exe` потребуется **Python 3.12** и установленные зависимости (`pip install -r launcher-src\requirements.txt`):
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher-src\build.ps1
 ```
-Python 3.12 + `pip install -r launcher-src\requirements.txt`. PyInstaller `--onefile --noconsole
---uac-admin`, absolute paths, `--specpath`, `app.ico` regeneration.
 
-### Verify checksums
-`ZapretByKite.exe`, `KiteZapret-v1.0.0-win64.zip`, `SHA256SUMS.txt`.
+Скрипт автоматически сгенерирует `app.ico` и соберёт автономный бинарник через PyInstaller (`--onefile --noconsole --uac-admin`).
+
+---
+
+## Проверка контрольных сумм
+
+Для проверки целостности скачанных файлов используйте `SHA256SUMS.txt` из релиза:
+
 ```powershell
 Get-FileHash .\ZapretByKite.exe -Algorithm SHA256
 ```
+
 ```bash
 sha256sum -c SHA256SUMS.txt
 ```
 
-### License
-**MIT** (see `LICENSE`). `winws.exe` engine by `winws.exe`. `CHANGELOG.md`.
+---
+
+## Лицензия
+
+Проект распространяется под лицензией **MIT** (подробнее в файле [`LICENSE`](LICENSE)).  
+В основе сетевой фильтрации используется движок `winws.exe` / `WinDivert`. История версий доступна в [`CHANGELOG.md`](CHANGELOG.md).
