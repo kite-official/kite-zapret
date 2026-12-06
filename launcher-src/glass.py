@@ -60,7 +60,7 @@ def find_default_wallpaper(assets_dir: Optional[str] = None) -> Optional[str]:
                 continue
             for name in sorted(os.listdir(directory)):
                 low = name.lower()
-                if low.startswith("wallpaper_default") and low.endswith(SUPPORTED_WALLPAPER_EXTS):
+                if (low.startswith("wallpaper_default") or low.startswith("walpapper_default")) and low.endswith(SUPPORTED_WALLPAPER_EXTS):
                     return os.path.join(directory, name)
         except Exception:
             continue

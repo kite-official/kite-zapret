@@ -400,13 +400,16 @@ class SlipuzzZapretApp(ctk.CTk):
         return theme if theme in ("light", "dark", "system") else "system"
 
     def _apply_appearance(self) -> None:
-        # Native Windows Acrylic; root + transparent containers use #010203 key
+        # Native Windows Acrylic + beautiful blurred Liquid Glass wallpaper
         try:
             glass_kind = "dark" if self.config.get("glass_kind") == "dark" else "light"
             if hasattr(self, "_glass"):
                 self._glass.kind = glass_kind
             ctk.set_appearance_mode("dark" if glass_kind == "dark" else "light")
+            # NOTE: do NOT paint the window with a transparent key (#010203);
+            # that hides everything and leaves only the tray icon.
             self.configure(fg_color=TRANSPARENT_KEY)
+            self.wm_attributes("-transparentcolor", "")
         except Exception:
             pass
 
@@ -530,23 +533,18 @@ class SlipuzzZapretApp(ctk.CTk):
     def _apply_acrylic(self) -> None:
         """Enable system Windows Acrylic on the top-level window.
 
-        -transparentcolor #010203 + root #010203 + transparent containers:
-        pixels painted #010203 are 100% transparent and show real Acrylic.
+        IMPORTANT: do NOT use `-transparentcolor` / `#010203` key here.
+        Painting the whole window with a transparent key hides the app
+        (only the tray icon remains). Real blur is provided by native
+        Windows Acrylic + the beautiful programmatically-blurred Liquid
+        Glass wallpaper (`_render_background` + `GlassCard`).
         """
+        # ensure no color-key transparency remains on the window
         try:
-            self.wm_attributes("-transparentcolor", TRANSPARENT_KEY)
+            self.wm_attributes("-transparentcolor", "")
         except Exception:
             pass
-        try:
-            current = None
-            try:
-                current = self.cget("fg_color")
-            except Exception:
-                current = None
-            if current != TRANSPARENT_KEY:
-                self.configure(fg_color=TRANSPARENT_KEY)
-        except Exception:
-            pass
+        # NOTE: no `-transparentcolor`; keep window opaque so it is visible
         mode = (self.config.get("background_mode") or "Acrylic + Персонаж")
         if mode == "Сплошной":
             accent_state = acrylic.ACCENT_DISABLED
