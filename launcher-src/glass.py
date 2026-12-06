@@ -10,6 +10,7 @@ corners. Background wallpaper is NOT darkened.
 from __future__ import annotations
 
 import os
+import sys
 from typing import Optional, Tuple
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -37,17 +38,32 @@ _DARK_BORDER = (255, 255, 255, 48)
 SUPPORTED_WALLPAPER_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
 
 
-def find_default_wallpaper(assets_dir: str) -> Optional[str]:
-    """Locate launcher-src/assets/wallpaper_default.* (any image extension)."""
-    try:
-        if not os.path.isdir(assets_dir):
-            return None
-        for name in sorted(os.listdir(assets_dir)):
-            low = name.lower()
-            if low.startswith("wallpaper_default") and low.endswith(SUPPORTED_WALLPAPER_EXTS):
-                return os.path.join(assets_dir, name)
-    except Exception:
-        return None
+def find_default_wallpaper(assets_dir: Optional[str] = None) -> Optional[str]:
+    """Locate launcher-src/assets/wallpaper_default.* (any image extension).
+
+    Works when running from source AND inside a PyInstaller bundle
+    (sys._MEIPASS/assets). `assets_dir` may be an explicit directory.
+    """
+    candidates: list[str] = []
+    # explicit directory first
+    if assets_dir:
+        candidates.append(assets_dir)
+    # PyInstaller frozen bundle
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(os.path.join(meipass, "assets"))
+    # launcher-src/assets next to this file
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
+    for directory in candidates:
+        try:
+            if not directory or not os.path.isdir(directory):
+                continue
+            for name in sorted(os.listdir(directory)):
+                low = name.lower()
+                if low.startswith("wallpaper_default") and low.endswith(SUPPORTED_WALLPAPER_EXTS):
+                    return os.path.join(directory, name)
+        except Exception:
+            continue
     return None
 
 
@@ -88,6 +104,9 @@ class LiquidGlassRenderer:
         self._orig: Optional[Image.Image] = None
         self._scaled_key: Optional[Tuple[int, int]] = None
         self._scaled: Optional[Image.Image] = None
+        # blurred canvas cache: blur ONCE on the whole scaled wallpaper
+        self._blurred_key = None
+        self._blurred: Optional[Image.Image] = None
         if wallpaper_path:
             self.set_wallpaper(wallpaper_path)
 
@@ -101,6 +120,8 @@ class LiquidGlassRenderer:
             self.wallpaper_path = path
             self._scaled = None
             self._scaled_key = None
+            self._blurred = None
+            self._blurred_key = None
             return True
         except Exception:
             return False
@@ -109,6 +130,8 @@ class LiquidGlassRenderer:
         self._orig = None
         self._scaled = None
         self._scaled_key = None
+        self._blurred = None
+        self._blurred_key = None
         self.wallpaper_path = default_path
         if default_path and os.path.isfile(default_path):
             return self.set_wallpaper(default_path)
@@ -125,7 +148,24 @@ class LiquidGlassRenderer:
         if self._scaled is None or self._scaled_key != key:
             self._scaled = _cover(self._orig, key[0], key[1])
             self._scaled_key = key
+            # scaled canvas changed -> invalidate blurred cache
+            self._blurred = None
+            self._blurred_key = None
         return self._scaled
+
+    def blurred_wallpaper(self, width: int, height: int) -> Optional[Image.Image]:
+        """Whole-canvas blur computed ONCE and cached; recomputed only on
+        window resize, wallpaper change, or `glass_blur` change."""
+        scaled = self.scaled_wallpaper(width, height)
+        if scaled is None:
+            return None
+        w = max(1, int(width)); h = max(1, int(height))
+        key = (w, h, int(self.blur), self._scaled_key)
+        if self._blurred is None or self._blurred_key != key:
+            src = scaled.convert("RGBA")
+            self._blurred = src.filter(ImageFilter.GaussianBlur(self.blur)) if self.blur > 0 else src.copy()
+            self._blurred_key = key
+        return self._blurred
 
     # ---- card rendering ----
     def render_card(self, x: int, y: int, w: int, h: int,
@@ -133,7 +173,7 @@ class LiquidGlassRenderer:
         w = max(1, int(w)); h = max(1, int(h))
         window_w = max(1, int(window_w)); window_h = max(1, int(window_h))
 
-        wall = self.scaled_wallpaper(window_w, window_h)
+        wall = self.blurred_wallpaper(window_w, window_h)
         if wall is not None:
             left = max(0, min(int(x), wall.width - 1))
             top = max(0, min(int(y), wall.height - 1))
@@ -143,9 +183,6 @@ class LiquidGlassRenderer:
             crop = crop.convert("RGBA")
         else:
             crop = Image.new("RGBA", (w, h), (255, 255, 255, 255))
-
-        if self.blur > 0:
-            crop = crop.filter(ImageFilter.GaussianBlur(self.blur))
 
         if self.kind == "dark":
             tint = _DARK_TINT

@@ -401,9 +401,9 @@ class SlipuzzZapretApp(ctk.CTk):
         radius = self._radius()
         scheme = self._scheme()
 
-        # frames — content transparent so wallpaper shows; nav stays a slim rail
+        # frames — content transparent so wallpaper shows; no opaque fills
         try:
-            self.nav.configure(fg_color=scheme.get("nav", ("gray92", "gray14")))
+            self.nav.configure(fg_color="transparent")
             self.content.configure(fg_color="transparent")
         except Exception:
             pass
@@ -461,22 +461,49 @@ class SlipuzzZapretApp(ctk.CTk):
     def _render_background(self) -> None:
         if not hasattr(self, "_bg_label"):
             return
+        if not hasattr(self, "_glass"):
+            return
         try:
             w = max(1, int(self.winfo_width())); h = max(1, int(self.winfo_height()))
         except Exception:
             return
-        if not hasattr(self, "_glass"):
+        if w <= 1 or h <= 1:
             return
         try:
             img = self._glass.scaled_wallpaper(w, h)
             if img is None:
                 return
             self._bg_img = ctk.CTkImage(light_image=img, dark_image=img, size=(w, h))
+            self._bg_label.place(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1)
             self._bg_label.configure(image=self._bg_img)
             self._bg_label.lower()
         except Exception:
             pass
         # cards recompute glass on resize
+        for card in list(self._cards):
+            try:
+                card.refresh()
+            except Exception:
+                pass
+
+    def _schedule_render_background(self, _event=None) -> None:
+        # debounce (<Configure> fires many times during startup/resize)
+        prev = getattr(self, "_bg_after", None)
+        if prev is not None:
+            try:
+                self.after_cancel(prev)
+            except Exception:
+                pass
+        self._bg_after = self.after(40, self._render_all_glass)
+
+    def _render_all_glass(self) -> None:
+        """Force redraw once widgets have real sizes (startup / resize)."""
+        self._bg_after = None
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+        self._render_background()
         for card in list(self._cards):
             try:
                 card.refresh()
@@ -562,16 +589,16 @@ class SlipuzzZapretApp(ctk.CTk):
 
         # full-window wallpaper background (not darkened), behind everything
         self._bg_label = ctk.CTkLabel(self, text="", image=None, fg_color="transparent")
-        self._bg_label.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self._bg_label.place(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1)
         try:
             self._bg_label.lower()
         except Exception:
             pass
-        self.bind("<Configure>", lambda e: self._render_background(), add="+")
+        self.bind("<Configure>", self._schedule_render_background, add="+")
 
         scheme = self._scheme()
-        # compact narrow icon navigation rail
-        self.nav = ctk.CTkFrame(self, width=64, corner_radius=0, fg_color=scheme.get("nav", ("gray92", "gray14")))
+        # compact narrow icon navigation rail (transparent so wallpaper shows)
+        self.nav = ctk.CTkFrame(self, width=64, corner_radius=0, fg_color="transparent")
         self.nav.grid(row=0, column=0, sticky="nsew")
         self.nav.grid_propagate(False)
         self.nav.grid_rowconfigure(99, weight=1)
@@ -617,6 +644,13 @@ class SlipuzzZapretApp(ctk.CTk):
         self._build_diagnostics()
         self._build_settings()
         self.show_section("Главная")
+
+        # after real layout, force a full redraw once widgets have sizes
+        try:
+            self.update_idletasks()
+        except Exception:
+            pass
+        self.after(50, self._render_all_glass)
 
     # ==================================================================
     # SECTION: ГЛАВНАЯ
@@ -1285,7 +1319,7 @@ class SlipuzzZapretApp(ctk.CTk):
 
     def _refresh_glass_view(self) -> None:
         self._apply_style()
-        self._render_background()
+        self._render_all_glass()
         self._save_config()
         try:
             self.wallpaper_label.configure(text=self._wallpaper_display())

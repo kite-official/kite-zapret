@@ -25,17 +25,25 @@ class GlassCard(ctk.CTkFrame):
         self._app = app
         self._glass_img: Optional[ctk.CTkImage] = None
         self._bg = ctk.CTkLabel(self, text="", image=None, fg_color="transparent", width=1, height=1)
-        self._bg.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self._bg.place(x=0, y=0, relx=0, rely=0, relwidth=1, relheight=1)
         try:
             self._bg.lower()
         except Exception:
             pass
+        self._cfg_after = None
         self.bind("<Configure>", self._on_configure)
 
     def _on_configure(self, _event=None) -> None:
-        self.refresh()
+        # debounce: don't re-render on every pixel during startup/resize
+        if self._cfg_after is not None:
+            try:
+                self.after_cancel(self._cfg_after)
+            except Exception:
+                pass
+        self._cfg_after = self.after(40, self.refresh)
 
     def refresh(self) -> None:
+        self._cfg_after = None
         app = self._app
         glass = getattr(app, "_glass", None)
         if glass is None:
