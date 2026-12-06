@@ -47,8 +47,8 @@ APP_SUBTITLE = "Zapret By Slipuzz · v1.1.0"
 APP_VERSION = "1.1.0"
 CORE_VERSION = core.CORE_VERSION
 
-WINDOW_W = 740
-WINDOW_H = 520
+WINDOW_W = 960
+WINDOW_H = 640
 
 # ---------------------------------------------------------------------------
 # Lists editing
@@ -208,8 +208,8 @@ class SlipuzzZapretApp(ctk.CTk):
 
         self.title(APP_TITLE)
         self.geometry(f"{WINDOW_W}x{WINDOW_H}")
-        self.minsize(WINDOW_W, WINDOW_H)
-        self.resizable(False, False)
+        self.minsize(760, 560)
+        self.resizable(True, True)
         try:
             ico = _resource_path("app.ico")
             if ico.exists():
@@ -489,10 +489,11 @@ class SlipuzzZapretApp(ctk.CTk):
     def _title(self, master, text: str, subtitle: Optional[str] = None) -> None:
         wrap = ctk.CTkFrame(master, fg_color="transparent")
         wrap.pack(fill="x", padx=24, pady=(20, 6))
-        ctk.CTkLabel(wrap, text=text, font=ctk.CTkFont(size=22, weight="bold"), anchor="w").pack(anchor="w")
+        ctk.CTkLabel(wrap, text=text, font=ctk.CTkFont(size=22, weight="bold"), anchor="w",
+                     justify="left").pack(anchor="w", fill="x")
         if subtitle:
             ctk.CTkLabel(wrap, text=subtitle, font=ctk.CTkFont(size=12),
-                         text_color=("gray45", "gray60"), anchor="w").pack(anchor="w", pady=(2, 0))
+                         text_color=("gray45", "gray60"), anchor="w", justify="left", wraplength=880).pack(anchor="w", fill="x", pady=(2, 0))
 
     def _build_ui(self) -> None:
         self.grid_columnconfigure(1, weight=1)
@@ -1163,11 +1164,14 @@ class SlipuzzZapretApp(ctk.CTk):
                      text_color=("gray45", "gray60"), anchor="w").pack(anchor="w")
 
     def _make_switch(self, master, title: str, subtitle: str, initial: bool, command) -> ctk.CTkSwitch:
+        # text above, switch below so nothing is clipped; wrapping + full width
         row = ctk.CTkFrame(master, fg_color="transparent"); row.pack(fill="x", padx=16, pady=10)
-        info = ctk.CTkFrame(row, fg_color="transparent"); info.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(info, text=title, font=ctk.CTkFont(size=13, weight="bold"), anchor="w").pack(anchor="w")
-        ctk.CTkLabel(info, text=subtitle, font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w").pack(anchor="w")
-        sw = ctk.CTkSwitch(row, text="", width=46, command=command); sw.pack(side="right")
+        info = ctk.CTkFrame(row, fg_color="transparent"); info.pack(fill="x", expand=True)
+        sw = ctk.CTkSwitch(row, text="", width=46, command=command); sw.pack(side="right", anchor="n", pady=(2, 0))
+        ctk.CTkLabel(info, text=title, font=ctk.CTkFont(size=13, weight="bold"), anchor="w",
+                     justify="left", wraplength=620).pack(anchor="w", fill="x")
+        ctk.CTkLabel(info, text=subtitle, font=ctk.CTkFont(size=11), text_color=("gray45", "gray60"), anchor="w",
+                     justify="left", wraplength=620).pack(anchor="w", fill="x", pady=(2, 0))
         if initial:
             sw.select()
         self._track(sw, progress_color="pair", button_color="pair", button_hover_color="pair")
